@@ -2,11 +2,12 @@
   "name": "truco-el-bodegon",
   "version": "1.0.0",
   "private": true,
-  "description": "Truco argentino",
+  "description": "Truco argentino local y en salas privadas",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
+    "start": "node servidor",
     "build": "node herramientas/publicar.cjs",
     "test": "node --test tests/truco.test.js",
     "simular": "node tests/simular.js"
