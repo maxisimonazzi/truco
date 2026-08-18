@@ -5191,7 +5191,7 @@ funciones de GitHub conforme a sus términos.
 </div>
 </template>
 <noscript>Este juego necesita JavaScript.</noscript>
-<script id="truco-core">
+<script>
 /* =========================================================================
    NÚCLEO DEL TRUCO — reglas, IA y simulador. No toca el DOM: corre igual en
    el navegador y en Node (el simulador lo usa para jugar compu contra compu).
@@ -5326,7 +5326,10 @@ function newMatch(o) {
     self: [{ bluffs: 0, wins: 0 }, { bluffs: 0, wins: 0 }],
     pers: {}
   };
-  for (let s = 0; s < n; s++) m.pers[s] = { agg: 0.85 + R() * 0.3, bluff: 0.75 + R() * 0.5 };
+  for (let s = 0; s < n; s++) {
+    const base = { agg: 0.85 + R() * 0.3, bluff: 0.75 + R() * 0.5 };
+    m.pers[s] = Object.assign(base, o.personas?.[s]);
+  }
   if (o.model0) Object.assign(m.models[0], o.model0);
   if (o.self1) Object.assign(m.self[1], o.self1);
   return m;
@@ -5406,6 +5409,12 @@ function canStartEnvido(m, h, s) {
   return h.env.status === 'open' && h.rounds.length === 1 && h.truco === 0 && !playedFirst(h, s) &&
     !(m.florOn && h.flor.holders.indexOf(s) >= 0);
 }
+// El capitán pulsa el botón, pero canta un compañero habilitado. El truco
+// pendiente sigue a nombre del capitán una vez resuelto el envido.
+function envidoSeat(m, h, s) {
+  if (canStartEnvido(m, h, s)) return s;
+  return h.seats.find(x => team(x) === team(s) && !h.folded[x] && canStartEnvido(m,h,x));
+}
 // Quién contesta un canto por el equipo t: si el humano está en ese equipo (y no se fue al mazo),
 // decide él; si no, el pie del equipo (el último en tirar) entre los que siguen en la mano.
 function responderFor(m, h, t) {
@@ -5431,7 +5440,7 @@ function legal(m, s) {
     if (top.kind === 'truco') {
       A.push({ t: 'quiero' }, { t: 'noquiero' });
       if (top.level < 3) A.push({ t: TRUCO_CALL[top.level] });
-      if (top.level === 1 && canStartEnvido(m, h, s)) for (const e of ENV_CALLS) A.push({ t: e });
+      if (top.level === 1 && envidoSeat(m, h, s) != null) for (const e of ENV_CALLS) A.push({ t: e });
       A.push({ t: 'mazo' });
     } else if (top.kind === 'envido') {
       A.push({ t: 'quiero' }, { t: 'noquiero' });
@@ -5463,9 +5472,10 @@ const SAY = {
 function act(m, a) {
   const h = currentHand(m);
   if (!h || h.over || m.over) throw new Error('No hay una mano en juego');
-  const s = actorOf(m);
-  if (!legal(m, s).some(x => sameAction(x, a))) throw new Error('Acción ilegal ' + JSON.stringify(a) + ' del asiento ' + s);
+  const actor = actorOf(m);
+  if (!legal(m, actor).some(x => sameAction(x, a))) throw new Error('Acción ilegal ' + JSON.stringify(a) + ' del asiento ' + actor);
   const top = h.pend[h.pend.length - 1] || null;
+  const s = top?.kind === 'truco' && ENV_CALLS.includes(a.t) ? envidoSeat(m,h,actor) : actor;
   const rec = { seat: s, t: a.t, c: a.c, to: top ? top.kind : null, stage: top ? top.stage : null, lvl: top ? top.level : null, round: h.rounds.length - 1 };
   if (a.t === 'play') rec.envAvail = canStartEnvido(m, h, s);
   if (ENV_CALLS.indexOf(a.t) >= 0) rec.raise = !!(top && top.kind === 'envido');
@@ -5487,7 +5497,7 @@ function act(m, a) {
       const lvl = TRUCO_CALL.indexOf(a.t) + 1;
       if (top && top.kind === 'truco') { resolveBluff(m, h, top, false); h.truco = top.level; h.trucoTeam = T; h.pend.pop(); closeEnvido(h); }
       h.pend.push({ kind: 'truco', level: lvl, caller: s, callerTeam: T, responder: responderFor(m, h, 1 - T) });
-      say(m, s, a.t, SAY[a.t]);
+      say(m, s, a.t, lvl > 1 && !top ? (lvl === 2 ? '¡Retruco!' : '¡Vale cuatro!') : SAY[a.t], { subida: top?.kind === 'truco' });
       if (h.rounds.length === 1) autoFlores(m, h, false);
       break;
     }
@@ -5858,6 +5868,7 @@ function makeCtx(m, s, L) {
   return {
     m, s, v, L, sk, opp,
     r: sk.learn ? rates(m.models[opp]) : DEFAULT_RATES,
+    risk: pers.risk || 0, wait: pers.wait ?? 0.25,
     bluffMul: sk.bluff * pers.bluff * selfAdj * (v.seats.length > 2 ? 0.5 : 1), agg: pers.agg, bluff: null, _w: null, _te: null,
     has: t => L.some(a => a.t === t),
     eq: (dm, dop) => equity(v.scores[v.team] + dm, v.scores[opp] + dop, v.target),
@@ -5877,7 +5888,8 @@ function decide(m, s) {
   if (!a || !L.some(x => sameAction(x, a))) { AI.fallbacks++; a = L.find(x => x.t === 'play') || L[0]; }
   if (ctx.bluff) {
     const h = currentHand(m);
-    h.aiBluff.push({ seat: s, kind: ctx.bluff }); m.self[team(s)].bluffs++;
+    const caller = ctx.bluff === 'envido' && p?.kind === 'truco' ? envidoSeat(m,h,s) : s;
+    h.aiBluff.push({ seat: caller, kind: ctx.bluff, event: h.log.length }); m.self[team(s)].bluffs++;
   }
   return a;
 }
@@ -6095,11 +6107,11 @@ function maybeEnvido(ctx, asResponse) {
     if (!best || ev > best.ev) best = { t, ev };
   }
   const pass = ctx.eq(0, 0);
-  const good = best && best.ev > pass + 1e-4 && base.pWin > 0.35;
+  const good = best && best.ev > pass + 1e-4 - ctx.risk * 0.02 && base.pWin > 0.35 - ctx.risk;
   if (DBG) DBG({ where: 'maybeEnvido', base, best, pass, v });
   if (good) {
     // Se calla teniendo: con muchos tantos, a veces espera que cante el otro para subirle.
-    if (!asResponse && base.pWin > 0.8 && oppCanStillCallEnvido(v) && R() < 0.22 * ctx.agg) return null;
+    if (!asResponse && base.pWin > 0.8 && oppCanStillCallEnvido(v) && R() < ctx.wait) return null;
     return { t: best.t };
   }
   // Canta sin tener (mentira), más seguido si el rival suele achicarse.
@@ -6112,7 +6124,7 @@ function maybeEnvido(ctx, asResponse) {
 function respondEnvido(ctx) {
   const v = ctx.v, calls = v.env.calls;
   const st = envStats(ctx);
-  const pw = clamp(st.pWin + ctx.noise(), 0, 1);
+  const pw = clamp(st.pWin + ctx.noise() + ctx.risk, 0, 1);
   const Vw = envidoQuerido(calls, ctx.fpts(v.team)), Vl = envidoQuerido(calls, ctx.fpts(ctx.opp));
   const cand = [
     { t: 'quiero', ev: pw * ctx.eq(Vw, 0) + (1 - pw) * ctx.eq(0, Vl) },
@@ -6276,9 +6288,9 @@ function maybeTruco(ctx) {
   const evCall = (1 - pAcc) * ctx.eq(Vc, 0) + pAcc * (pwA * ctx.eq(Vn, 0) + (1 - pwA) * ctx.eq(0, Vn));
   const evNo = pw * ctx.eq(Vc, 0) + (1 - pw) * ctx.eq(0, Vc);
   if (DBG) DBG({ where: 'maybeTruco', lvl, P, pw, evCall, evNo, v });
-  if (evCall > evNo + 1e-4 && pw > 0.45) {
+  if (evCall > evNo + 1e-4 - ctx.risk * 0.03 && pw > 0.45 - ctx.risk) {
     // Se calla teniendo: con una mano muy buena a veces espera para cantar más tarde.
-    if (pw > 0.85 && v.rounds.length < 3 && R() < 0.3 * ctx.agg) return null;
+    if (pw > 0.85 && v.rounds.length < 3 && R() < ctx.wait) return null;
     return { t: call };
   }
   // Canta sin tener (mentira), más seguido si el rival suele achicarse.
@@ -6289,7 +6301,7 @@ function respondTruco(ctx) {
   const v = ctx.v, lvl = v.pend.level;
   if (ctx.has('envido')) { const e = maybeEnvido(ctx, true); if (e) return e; }
   const P = trucoEval(ctx, Math.min(3, lvl + 1));
-  const pw = clamp(P.pw + ctx.noise(), 0, 1);
+  const pw = clamp(P.pw + ctx.noise() + ctx.risk, 0, 1);
   const Va = TRUCO_PTS[lvl], Vr = TRUCO_PTS[lvl - 1];
   const cand = [
     { t: 'quiero', ev: pw * ctx.eq(Va, 0) + (1 - pw) * ctx.eq(0, Va) },
@@ -6522,7 +6534,8 @@ function checkRules(m, h, pre, a, s, bad) {
   if (ENV_CALLS.indexOf(a.t) >= 0 && !(pre.top && pre.top.kind === 'envido')) {
     if (pre.rounds !== 1) bad('envido fuera de la primera baza');
     if (pre.truco !== 0) bad('envido con el truco ya querido');
-    if (pre.played0[s]) bad('envido de alguien que ya tiró su primera carta');
+    const caller = h.hist.at(-1).seat;
+    if (pre.played0[caller] || pre.folded[caller] || team(s) !== team(caller)) bad('envido de alguien no habilitado');
     if (pre.florSungAny) bad('envido con una flor cantada');
     if (pre.top && (pre.top.kind !== 'truco' || pre.top.level !== 1)) bad('envido encima de otro canto');
   }
@@ -6707,11 +6720,12 @@ root.TrucoCore = {
   RULES, DECK, CARD, TRUCO_PTS, TRUCO_CALL, ENV_CALLS, cardName, envidoOf, isFlor, florOf, strength,
   envidoRaises, envidoQuerido, envidoNoQuerido, envidoLabel, faltaPts, handWinner, team,
   newMatch, startDeal, nextStep, currentHand, actorOf, legal, act, viewFor, senas, equity,
-  AI, simulate, simReport, simGame, SIM_CONFIGS, seedRng, newModel, rates, rawRates, NEUTRAL, shownCards, envidoCards, publicCards
+  AI, simulate, simReport, simGame, SIM_CONFIGS, seedRng, newModel, rates, rawRates, NEUTRAL, shownCards, envidoCards, publicCards, envidoSeat
 };
+if (typeof module !== 'undefined') module.exports = root.TrucoCore;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script id="truco-art">
+<script>
 /*! card-art.js - Naipes espanoles (baraja de 40 cartas) dibujados como SVG inline.
  *  Autocontenido, sin dependencias ni recursos externos; solo construye strings.
  *  API: CardArt.face(num, palo) | CardArt.back(variant) | CardArt.pip(palo, size) | CardArt.matches(points, opts)

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const DECK = Array.from('eboc').flatMap(p=>[1,2,3,4,5,6,7,10,11,12].map(n=>({id:n+p})));
+const { DECK } = require('../src/motor');
 const root = path.resolve(__dirname, '..');
 const file = name => path.join(root, name);
 const source = name => fs.readFileSync(file(name), 'utf8').replace(/\r\n?/g, '\n');
