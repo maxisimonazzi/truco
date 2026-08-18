@@ -1,0 +1,23 @@
+# Configuración local y archivos de trabajo
+/.claude/
+/.codex/
+/.agents/
+.env
+.env.*
+/work/
+/docs/
+node_modules/
+*.log
+__pycache__/
+
+# Material de edición y pruebas locales
+/assets/mazos/originales/
+/assets/difusion/*.mp4
+!/assets/difusion/adelanto.mp4
+*.zip
+*.wav
+*.dat
+
+# Archivos temporales y salidas anteriores
+/index.html.*.tmp
+/dist/

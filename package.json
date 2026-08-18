@@ -1,0 +1,12 @@
+{
+  "name": "truco-el-bodegon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Truco argentino",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node herramientas/publicar.cjs"
+  }
+}
