@@ -72,8 +72,9 @@ function titleBar(){
 }
 function home(){
   const saved=session();
-  const menu=[['options','tune','Partida personalizada']];
+  const menu=[['options','tune','Partida personalizada'],['career','trophy','Camino al campeonato']];
   if(root.Red?.here)menu.push(['friends','users','Jugar con amigos']);
+  menu.push(['school','school','Escuela de truco']);
   $('#app').innerHTML=`<div class="home">
     <div class="quick">${ib(pref.silencio?'mute':'volume',pref.silencio?'Activar sonido':'Silenciar','mute')}${button('settings',icon('tune',19)+'Opciones','optionsBtn')}</div>
     <div class="start">
@@ -84,7 +85,7 @@ function home(){
       ${saved?`<div class="saveNote">${esc(saved.match?.scores?.join(' a '))} · Mano ${+saved.match?.handNo} · A ${+saved.match?.target}</div>`:''}
       ${menu.map(([a,i,t])=>button(a,icon(i)+t+icon('go',16),'navlink')).join('')}
     </nav>
-    <footer>${button('collection',icon('cards',18)+'Colección','plain')}${button('rules',icon('rules',18)+'Reglas','plain')}</footer>
+    <footer>${button('collection',icon('cards',18)+'Colección','plain')}${button('stats',icon('stats',18)+'Estadísticas','plain')}${button('rules',icon('rules',18)+'Reglas','plain')}</footer>
     </div></div>`;
 }
 function settings(){
@@ -119,7 +120,9 @@ function scoreControl(){
 }
 function collection(){
   return `<div id="ajustes" class="stack">${deckPicker()}
-  ${scoreControl()}</div>`;
+  <p class="note">El campeonato desbloquea paños en las mesas 2, 4 y 8, dorsos en la 3 y la 5.</p>
+  ${scoreControl()}
+  <h3>Trofeos</h3><div class="awards">${K.awards(book).map(([name,goal,ok])=>`<div class="award ${ok?'earned':''}">${icon(ok?'trophy':'lock')}<span><strong>${name}</strong><small>${goal}</small></span></div>`).join('')}</div></div>`;
 }
 function savePrefs(){
   checkDeck();
@@ -155,5 +158,17 @@ function form(){
   return {players:+f.players.value,target:+f.target.value,flor:f.flor.checked,picaPica:f.picaPica.checked,
     skill:f.skill?.value||'normal',rival:f.rival?.value||'azar'};
 }
-root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,savePrefs,updatePref,options,form,syncOptions};
+function stats(){
+  const p=profile(),m=p.model0;
+  const info=(label,n,d)=>`<li>${label}<b>${d? n+' de '+d+' · '+Math.round(n/d*100)+' %':'Sin datos'}</b></li>`;
+  return `<div class="nums"><div><b>${book.games}</b>Partidas</div><div><b>${book.wins}</b>Victorias</div><div><b>${book.best}</b>Mejor racha</div></div>
+    <h3>Partidas locales</h3><ul class="summary">${K.levels.map(k=>info(K.skillNames[k],book.bySkill[k]?.wins,book.bySkill[k]?.games)).join('')}
+    ${Object.entries(book.byRival).map(([id,r])=>info('Contra '+G.players[id].name,r.wins,r.games)).join('')}</ul>
+    <p>Sumaste ${book.tru} tantos de truco, ${book.env} de envido y ${book.flor} de flor.</p>
+    ${read('bodegon.ultima',null)?button('review:0',icon('history')+'Revisar última partida','primary'):''}
+    <h3>Lo que aprendió la compu</h3><p class="note">Historial mano a mano de este navegador. Incluye las manos del perfil anterior. Solo usa cartas declaradas o descubiertas.</p>
+    <ul class="summary">${info('Trucos rechazados',m.truFold,m.truFaced)}${info('Envidos rechazados',m.envFold,m.envFaced)}${info('Envidos con 24 o menos',m.envBluff,m.envCalls)}</ul>
+    ${button('forget','Restablecer aprendizaje')}`;
+}
+root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,savePrefs,updatePref,options,form,syncOptions,stats};
 })(globalThis);

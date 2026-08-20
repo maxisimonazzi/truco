@@ -9184,7 +9184,7 @@ if (typeof module !== 'undefined') module.exports = root.TrucoCore;
       `<text x="${two ? 31 : 30}" y="46">${num}</text><text x="${two ? 31 : 30}" y="46" transform="rotate(180 100 150)">${num}</text></g>`;
   }
 
-  function face(num, palo) {
+  function face(num, palo, deluxe=false) {
     const n = parseInt(num, 10);
     if (NUMS.indexOf(n) < 0) throw new Error('CardArt: numero invalido "' + num + '"');
     palo = norm(palo);
@@ -9197,17 +9197,21 @@ if (typeof module !== 'undefined') module.exports = root.TrucoCore;
       body = ace(P, palo);
     } else if (n <= 7) body = pips(P, n, palo);
     else body = (n === 10 ? sota : n === 11 ? caballo : rey)(P, palo);
-    return svg('0 0 200 300', `${FIT} role="img" aria-label="${n} de ${palo}s"`,
-      `<defs>${defs}</defs>${frame(palo)}${body}${indices(n, palo)}`);
+    const relief=deluxe?'<rect x="3" y="3" width="194" height="294" rx="12" fill="none" stroke="#bd8129" stroke-width="4"/><path d="M16 50V16H48M184 250v34h-32M184 50V16h-32M16 250v34h32" fill="none" stroke="#cc9035" stroke-width="2"/>':'';
+    const picture=svg('0 0 200 300', `${FIT} role="img" aria-label="${n} de ${palo}s"`,
+      `<defs>${defs}</defs>${frame(palo)}${relief}${body}${indices(n, palo)}`);
+    return deluxe?picture.replaceAll(CREAM,'#fff0cf').replaceAll(RED,'#aa2441').replaceAll(BLUE,'#224574'):picture;
   }
 
   // ---------------------------------------------------------------- dorso
   const BACK = {
     red: { bg: '#8c1c1c', ln: '#b9443c', dot: '#f1d9b0', gold: '#e2b85c' },
-    blue: { bg: '#1c3668', ln: '#3d64a8', dot: '#dfe7f5', gold: '#e2b85c' }
+    blue: { bg: '#1c3668', ln: '#3d64a8', dot: '#dfe7f5', gold: '#e2b85c' },
+    cerro: { bg: '#52305f', ln:'#956090',dot:'#ffcf76',gold:'#ffe6a1' },
+    litoral: { bg:'#164654',ln:'#288889',dot:'#ffe7a2',gold:'#fff0bf' }
   };
   function back(variant) {
-    const v = BACK[variant === 'blue' ? 'blue' : 'red'], P = uid();
+    const v = Object.hasOwn(BACK,variant)?BACK[variant]:BACK.red, P = uid();
     const dia = (x, y, r) => `<path d="M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z"/>`;
     return svg('0 0 200 300', `${FIT} role="img" aria-label="Dorso"`,
       `<defs><pattern id="${P}l" width="12" height="12" patternUnits="userSpaceOnUse" x="4" y="0">` +
@@ -9522,11 +9526,100 @@ root.Gente={players,all,avatar,cast,codes,sign,gesture,think};
 <script>
 (function(root){
 'use strict';
+const C=root.TrucoCore;
+const stages=[
+  ['Patio de casa','Beto','facil',15,false,2,'El primer chico','Asegurá la primera baza antes de arriesgar.','yerba'],
+  ['Bar de la esquina','Tito','facil',15,false,2,'El calentón','No todas las subidas de Tito traen buenas cartas.','noche'],
+  ['Club del barrio','Chola','normal',15,false,4,'En pareja','Mirá las señas de tu compañero.','vino'],
+  ['Peña del norte','Lucho','normal',15,true,2,'De visita en Tucumán','Hay flor. Tres del mismo palo cambian la mano.','tierra'],
+  ['Copa municipal','Pocho','normal',30,false,6,'Pica pica','Del 5 al 24 también se juega mano a mano.','yerba'],
+  ['Campeonato provincial','Rosa','dificil',30,false,2,'La estratega','Rosa aprende qué hacés cuando te aprietan.','noche'],
+  ['Liga regional','Marta','dificil',30,true,4,'En equipo','La flor anula el envido. Cuidá los tantos de tu dupla.','vino'],
+  ['Final nacional','Ramón','dificil',30,false,2,'La última mesa','Ramón se acuerda de cómo jugaste.','oro']
+].map(([name,rival,skill,target,flor,players,title,hint,felt],i)=>({i,name,title,hint,felt,opts:{
+  rival:root.Gente.all.find(p=>p.name===rival).id,skill,target,flor,players,picaPica:true,stage:i}}));
+const prizes={2:'Paño bordó',3:'Dorso Cerro de colores',4:'Paño de cuero',5:'Dorso Litoral',8:'Paño de campeón'};
 const themes={yerba:'Paño de club',noche:'Noche azul',vino:'Bordó',tierra:'Cuero tostado',oro:'Verde campeón'};
 const levels=['facil','normal','dificil'];
 const skillNames={facil:'Fácil',normal:'Normal',dificil:'Difícil'};
+const lessons=[
+  {title:'Las bravas',q:'Tocá la carta que gana esta baza.',cards:['7o','1b','7e'],card:true,ok:1,
+    why:'El ancho de basto solo pierde contra el ancho de espada. Después vienen el siete de espada y el de oro.'},
+  {title:'Contá los tantos',q:'¿Cuánto tenés de envido?',cards:['5o','7o','3c'],answers:['15','32','35'],ok:1,
+    why:'Con dos oros sumás 20, el 5 y el 7. El 3 de copa queda afuera.'},
+  {title:'La tercera es parda',q:'Ganaste la primera y perdiste la segunda. La tercera empata. ¿Quién se lleva la mano?',answers:['Vos','El rival','Se reparte de nuevo'],ok:0,
+    why:'Al empatar la tercera después de una baza para cada lado, gana quien hizo primera.'},
+  {title:'La seña del compañero',q:'¿Qué carta te está anunciando?',gesture:1,answers:['Tres','Ancho de espada','Ancho de basto'],ok:2,
+    why:'En esta mesa el guiño significa ancho de basto. Levantar una ceja anuncia el de espada.'},
+  {title:'Jugá de pie',q:'Sos el último. Tu compañero jugó el 3 de copa y los dos rivales ya tiraron reyes. Tocá la carta que mejor conserva tus recursos.',cards:['1e','4b','7o'],card:true,ok:1,
+    why:'El tres ya gana la baza. Guardá las dos bravas para después.'},
+  {title:'El costo de mentir',q:'Vas 28 a 29. Si cantás truco y te dicen que sí, ¿qué pasa si perdés?',answers:['Seguís jugando','Perdés el partido'],ok:1,
+    why:'Al rival le falta uno. Incluso sin cantar te ganaría el partido si gana la mano. Un engaño a tiempo puede forzar que se retire.'},
+  {title:'Envido primero',q:'Te cantan truco. Todavía no tiraste y tenés 33. ¿Cómo conservás la oportunidad de jugar el envido?',cards:['6b','7b','12e'],answers:['Quiero y después envido','Envido antes de contestar','Juego el siete'],ok:1,
+    why:'Al aceptar el truco se cierra el envido. Podés jugarlo primero y después contestar el truco pendiente.'},
+  {title:'Una flor escondida',q:'Con flor habilitada, ¿cuánto vale tu combinación?',cards:['3c','12c','6c'],answers:['9','29','39'],ok:1,
+    why:'La flor suma 20 y los valores de las tres cartas del mismo palo. El rey vale cero.'},
+  {title:'El final',q:'Vas 21 a 27 en una redonda a 30. Ganás la falta envido. ¿Cómo quedan?',answers:['24 a 27','30 a 27','27 iguales'],ok:0,
+    why:'En buenas vale lo que le falta al que va ganando. En este caso son tres tantos.'}
+];
 function empty(){return {games:0,wins:0,streak:0,best:0,stage:0,lessons:[],env:0,tru:0,flor:0,quatro:0,duels:0,byRival:{},bySkill:{}}}
-root.Club={stages:[],themes,levels,skillNames,empty};
+function completed(b,match){
+  const win=match.winner===0,o=match.opts;
+  b.games++;if(win)b.wins++;
+  b.streak=win?b.streak+1:0;b.best=Math.max(b.best,b.streak);
+  for(const [key,id] of [['byRival',match.cast[1]],['bySkill',o.skill]]){
+    const row=b[key][id]??={games:0,wins:0};row.games++;if(win)row.wins++;
+  }
+  for(const r of match.reviews){
+    if(r.duel&&r.seats.includes(0)&&r.won===0)b.duels++;
+    for(const e of r.log)if(e.k==='pts'&&e.team===0){
+      if(e.why==='envido')b.env+=e.pts;
+      if(e.why==='flor')b.flor+=e.pts;
+      if(e.why==='truco'){b.tru+=e.pts;if(e.nominal===4)b.quatro++}
+    }
+  }
+  if(win&&o.stage===b.stage&&b.stage<stages.length)b.stage++;
+  return b;
+}
+function awards(b){
+  return [
+    ['Primera ronda','Ganá una partida',b.wins>0],
+    ['De racha','Ganá tres seguidas',b.best>=3],
+    ['Vale cuatro','Cobrá un vale cuatro',b.quatro>0],
+    ['Flor de suerte','Sumá puntos con flor',b.flor>0],
+    ['Mano a mano','Ganá un duelo de pica pica',b.duels>0],
+    ['Del club','Completá la escuela',b.lessons.length===lessons.length],
+    ['Campeón nacional','Completá las ocho mesas',b.stage===8]
+  ];
+}
+// Probabilidad exacta del envido contra un reparto uniforme desconocido.
+// No se condiciona a los cantos ni se utiliza información del adversario real.
+function odds(cards,mano) {
+  const rest=C.DECK.filter(c=>!cards.includes(c.id)),my=C.envidoOf(cards.map(id=>C.CARD[id]));
+  let hits=0,total=0;
+  for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++)for(let k=j+1;k<rest.length;k++){
+    const other=C.envidoOf([rest[i],rest[j],rest[k]]);
+    total++;if(my>other||mano&&my===other)hits++;
+  }
+  return Math.round(100*hits/total);
+}
+function analysis(r) {
+  if(!r.hands[0])return 'Este duelo lo jugaron tus compañeros.';
+  const out=[],op=r.seats.find(x=>x%2);
+  if(r.seats.length===2&&!r.log.some(e=>e.key==='flor')){
+    const [a,b]=[0,op].map(s=>C.envidoOf(r.hands[s].map(i=>C.CARD[i])));
+    const higher=a>b||a===b&&r.mano===0;
+    out.push(`Tenías ${a} de envido contra ${b}. Frente a un reparto al azar ganabas el ${odds(r.hands[0],r.mano===0)} % de las veces, antes de escuchar los cantos.`);
+    if(r.choices.some(x=>x.seat===0&&x.to==='envido'&&x.t==='noquiero'))out.push(higher?'Si aceptabas ese envido, lo ganabas.':'Bien dejado ese envido. Tenías menos o perdías de mano.');
+    if(!r.choices.some(x=>C.ENV_CALLS.includes(x.t))&&a>=28)out.push('Había tantos para proponer un envido antes de tirar.');
+  }
+  if(r.bluffs.length)out.push('La compu marcó como engaño '+r.bluffs.map(b=>b.kind+(b.won?' y le salió':'')).join(', ')+'.');
+  if(r.choices.some(a=>a.seat===0&&a.t==='mazo')&&r.log.some(e=>e.mazo))out.push('Al irte con el envido abierto regalaste un tanto adicional.');
+  if(r.log.some(e=>e.k==='round'&&e.result==='P'))out.push('Con una parda manda la primera baza con ganador. Si empatan las tres, gana el equipo mano.');
+  if(!out.length)out.push('Revisá el orden de las bazas y las cartas que quedaron sin jugar.');
+  return out.join(' ');
+}
+root.Club={stages,prizes,themes,levels,skillNames,lessons,empty,completed,awards,analysis,odds};
 })(globalThis);
 </script>
 <script>
@@ -9749,8 +9842,9 @@ function titleBar(){
 }
 function home(){
   const saved=session();
-  const menu=[['options','tune','Partida personalizada']];
+  const menu=[['options','tune','Partida personalizada'],['career','trophy','Camino al campeonato']];
   if(root.Red?.here)menu.push(['friends','users','Jugar con amigos']);
+  menu.push(['school','school','Escuela de truco']);
   $('#app').innerHTML=`<div class="home">
     <div class="quick">${ib(pref.silencio?'mute':'volume',pref.silencio?'Activar sonido':'Silenciar','mute')}${button('settings',icon('tune',19)+'Opciones','optionsBtn')}</div>
     <div class="start">
@@ -9761,7 +9855,7 @@ function home(){
       ${saved?`<div class="saveNote">${esc(saved.match?.scores?.join(' a '))} · Mano ${+saved.match?.handNo} · A ${+saved.match?.target}</div>`:''}
       ${menu.map(([a,i,t])=>button(a,icon(i)+t+icon('go',16),'navlink')).join('')}
     </nav>
-    <footer>${button('collection',icon('cards',18)+'Colección','plain')}${button('rules',icon('rules',18)+'Reglas','plain')}</footer>
+    <footer>${button('collection',icon('cards',18)+'Colección','plain')}${button('stats',icon('stats',18)+'Estadísticas','plain')}${button('rules',icon('rules',18)+'Reglas','plain')}</footer>
     </div></div>`;
 }
 function settings(){
@@ -9796,7 +9890,9 @@ function scoreControl(){
 }
 function collection(){
   return `<div id="ajustes" class="stack">${deckPicker()}
-  ${scoreControl()}</div>`;
+  <p class="note">El campeonato desbloquea paños en las mesas 2, 4 y 8, dorsos en la 3 y la 5.</p>
+  ${scoreControl()}
+  <h3>Trofeos</h3><div class="awards">${K.awards(book).map(([name,goal,ok])=>`<div class="award ${ok?'earned':''}">${icon(ok?'trophy':'lock')}<span><strong>${name}</strong><small>${goal}</small></span></div>`).join('')}</div></div>`;
 }
 function savePrefs(){
   checkDeck();
@@ -9832,7 +9928,19 @@ function form(){
   return {players:+f.players.value,target:+f.target.value,flor:f.flor.checked,picaPica:f.picaPica.checked,
     skill:f.skill?.value||'normal',rival:f.rival?.value||'azar'};
 }
-root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,savePrefs,updatePref,options,form,syncOptions};
+function stats(){
+  const p=profile(),m=p.model0;
+  const info=(label,n,d)=>`<li>${label}<b>${d? n+' de '+d+' · '+Math.round(n/d*100)+' %':'Sin datos'}</b></li>`;
+  return `<div class="nums"><div><b>${book.games}</b>Partidas</div><div><b>${book.wins}</b>Victorias</div><div><b>${book.best}</b>Mejor racha</div></div>
+    <h3>Partidas locales</h3><ul class="summary">${K.levels.map(k=>info(K.skillNames[k],book.bySkill[k]?.wins,book.bySkill[k]?.games)).join('')}
+    ${Object.entries(book.byRival).map(([id,r])=>info('Contra '+G.players[id].name,r.wins,r.games)).join('')}</ul>
+    <p>Sumaste ${book.tru} tantos de truco, ${book.env} de envido y ${book.flor} de flor.</p>
+    ${read('bodegon.ultima',null)?button('review:0',icon('history')+'Revisar última partida','primary'):''}
+    <h3>Lo que aprendió la compu</h3><p class="note">Historial mano a mano de este navegador. Incluye las manos del perfil anterior. Solo usa cartas declaradas o descubiertas.</p>
+    <ul class="summary">${info('Trucos rechazados',m.truFold,m.truFaced)}${info('Envidos rechazados',m.envFold,m.envFaced)}${info('Envidos con 24 o menos',m.envBluff,m.envCalls)}</ul>
+    ${button('forget','Restablecer aprendizaje')}`;
+}
+root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,savePrefs,updatePref,options,form,syncOptions,stats};
 })(globalThis);
 </script>
 <script>
@@ -9947,8 +10055,9 @@ function moves(v,names,st){
     const done=net?.cup&&net.results.length===3, ready=net?.ready.includes(net.i);
     const pts=v.log.filter(e=>e.k==='pts').map(e=>`${team(v,e.team)} +${e.pts} ${e.why}`).join(' · ');
     return `<div class="endline"><div><strong>${winner} ${v.over?'el partido':'la mano'}</strong><small>${esc(pts)}</small></div>
-    ${st.busy?'':`<div class="row">
+    ${st.busy?'':`<div class="row">${v.over&&!net&&!st.watch?button('review:0','Revisar') :''}
       ${v.over?button(net?done?'leave':'exit':'home',net?'Salir':'Menú'):''}
+      ${!net&&v.over&&yours&&st.opts.stage!=null&&st.opts.stage<7?button('stage:'+(st.opts.stage+1),'Próxima mesa','primary'):''}
       ${done?button('chat','Podio','primary'):spectator&&net||ready?'<span>Esperando…</span>':button('next',next+icon('go',16),'primary')}</div>`}</div>`;
   }
   const list=v.actions.filter(a=>a.t!=='play');
@@ -10011,6 +10120,88 @@ root.Tablero={render,history,signs,team,logLine};
 <script>
 (function(root){
 'use strict';
+const C=TrucoCore;
+// Resolver el duelo a cartas vistas desde el abandono, sin inventar cantos.
+// A cada jugador le alcanza encontrar una jugada ganadora contra todas las
+// respuestas del otro. Como quedan tres cartas o menos se agota el árbol.
+function alternative(r){
+  if(r.seats.length!==2||!r.seats.includes(0))return '';
+  const quit=r.choices.findIndex(a=>a.seat===0&&(a.t==='mazo'||a.t==='noquiero'&&a.to==='truco'));
+  if(quit<0)return '';
+  const hand=[r.hands[0],r.hands[r.seats.find(s=>s%2)]].map(a=>a.slice());
+  const mano=r.mano%2;
+  function put(p,id){
+    const t=p.turn, next=p.left.map(a=>a.slice());
+    next[t].splice(next[t].indexOf(id),1);
+    if(!p.first)return {left:next,first:id,turn:1-t,res:p.res};
+    const diff=C.CARD[id].rank-C.CARD[p.first].rank;
+    const result=diff>0?t:diff<0?1-t:'P';
+    return {left:next,turn:result==='P'?1-t:result,res:p.res.concat(result)};
+  }
+  function solve(p){
+    const w=C.handWinner(p.res,mano);
+    if(w!=null)return {w};
+    for(const id of p.left[p.turn]){
+      if(solve(put(p,id)).w===p.turn)return {w:p.turn,id};
+    }
+    return {w:1-p.turn};
+  }
+  let start={left:hand,turn:mano,res:[]};
+  for(const a of r.choices.slice(0,quit))if(a.t==='play')start=put(start,a.c);
+  const result=solve(start);
+  if(result.w===1)return 'Con las cartas a la vista, el rival podía ganar las bazas incluso si jugabas perfecto.';
+  return 'Al retirarte todavía podías ganar las bazas a cartas vistas'+(result.id?' jugando '+C.cardName(result.id):', sin importar qué tirara el rival')+'.';
+}
+let current,timer;
+function stop(){clearTimeout(timer);if(current)current.playing=false}
+function load(r,names,v){
+  stop();
+  const actions=r.log.map((e,i)=>({e,i})).filter(({e})=>Tablero.logLine(e,names,v));
+  current={r,names,v,actions,pos:0,playing:false};
+  return '<div id="replay"></div>';
+}
+function frame(){
+  const box=UI.$('#replay');if(!box||!current)return stop();
+  const {r,names,v,actions,pos,playing}=current, {esc,button,icon,ib}=UI;
+  const past=actions.slice(0,pos),{e,i}=past.at(-1)||{};
+  const bluff=r.bluffs.some(b=>b.event===i&&i!=null);
+  const full=pos===actions.length;
+  const cards=r.seats.map(s=>{
+    const mine=past.filter(a=>a.e.k==='play'&&a.e.seat===s);
+    return `<div class="${s===e?.seat?'now':''}"><span>${esc(names[s])} ${s===r.mano?'· Mano':''}</span>
+      <div>${r.hands[s].map(id=>{
+        const played=mine.find(a=>a.e.card===id);
+        return UI.card(id,played?played.i===i?'current':'used':'');
+      }).join('')}</div></div>`;
+  }).join('');
+  box.innerHTML=`<div class="recap">${cards}</div><div class="playback">
+    <span class="replayEvent" aria-live="polite">${e?Tablero.logLine(e,names,v):'Reparto · Todas las cartas a la vista'}${bluff?' <b>· Fue un engaño</b>':''}</span>
+    <div class="row">${ib('back','Jugada anterior','step:-1')}
+    ${button('animate',playing?'Pausar':full?'Repetir':icon('play',15)+'Reproducir','primary')}
+    ${ib('go','Jugada siguiente','step:1')}<small>${pos} / ${actions.length}</small></div>
+    <input type="range" aria-label="Jugada" id="position" min="0" max="${actions.length}" value="${pos}">
+    </div>`;
+  if(playing&&!full)timer=setTimeout(()=>step(1,true),1300);
+  if(full)stop();
+}
+function step(change,auto=false){
+  stop();if(!current)return;
+  current.pos=Math.min(current.actions.length,Math.max(0,current.pos+change));
+  current.playing=auto&&current.pos<current.actions.length;frame();
+}
+function play(){
+  if(!current)return;
+  if(current.playing)return step(0);
+  if(current.pos===current.actions.length)current.pos=0;
+  step(1,true);
+}
+function seek(index){if(current)step(index-current.pos)}
+root.Repeticion={load,frame,stop,step,play,seek,alternative};
+})(globalThis);
+</script>
+<script>
+(function(root){
+'use strict';
 const C=TrucoCore,M=Mesa,K=Club,G=Gente,B=Tablero,S=Sonido,R=Red;
 const {$,pref,book,esc,button,ib,icon,card,row,toast,read,write}=UI;
 const modal=$('#modal'),defaults={players:2,target:30,rival:'ramon',skill:'normal',flor:false,picaPica:true};
@@ -10020,11 +10211,11 @@ const paused=()=>!!match&&(modal.open||document.hidden);
 function pause(){S.pause(paused());document.body.classList.toggle('paused',paused())}
 function clearToast(){const el=$('#aviso');el.hidden=true;document.body.append(el)}
 function close(){
-  S.stopPreview();clearToast();modal.close();panelName='';backTo='';pause();modal.innerHTML='';
+  Repeticion.stop();S.stopPreview();clearToast();modal.close();panelName='';backTo='';pause();modal.innerHTML='';
   if(v)draw();
 }
 function panel(id,title,body,back='',wide=false){
-  clearToast();S.stopPreview();panelName=id;backTo=back;
+  Repeticion.stop();clearToast();S.stopPreview();panelName=id;backTo=back;
   modal.className=wide?'wide':'';
   modal.setAttribute('aria-label',title);
   modal.innerHTML=`<header>${back?ib('back','Volver'):''}<h2>${esc(title)}</h2>${ib('close','Cerrar')}</header><div class="content">${body}</div>`;
@@ -10047,13 +10238,20 @@ function save(){
   if(st.watch)return;
   const h=C.currentHand(match);
   if(h.over&&!recorded){
-    recorded=true;
+    recorded=true;rev.push(M.review(match));
     if(match.over){
+      const last={winner:match.winner,cast:st.cast,opts:st.opts,reviews:rev};
+      const earned=K.awards(book).filter(a=>a[2]).length;
+      const before=book.stage;
+      K.completed(book,last);
+      if(book.stage!==before)st.prize=K.prizes[book.stage];
+      UI.saveBook();write('bodegon.ultima',last);
       if(match.n===2){
         const p=UI.profile();
         Object.assign(p,{model0:match.models[0],self1:match.self[1],partidas:(p.partidas||0)+1,ganadas:(p.ganadas||0)+(match.winner===0?1:0)});
         write('truco.perfil.v1',p);
       }
+      if(K.awards(book).filter(a=>a[2]).length>earned)st.earned=true;
     }
   }
   write('bodegon.pausa',match.over?null:{match,cast:st.cast,opts:st.opts,rev,recorded});
@@ -10108,6 +10306,9 @@ async function loop(id){
     }
     v=fin;
     if(id!==run)return;
+    if(st.prize)toast('Desbloqueaste '+st.prize);
+    else if(st.earned)toast('Nuevo trofeo en tu colección');
+    st.earned=false;st.prize=null;
     if(h.over||!st.watch&&C.actorOf(match)===0){
       st.busy=false;view();return;
     }
@@ -10148,6 +10349,32 @@ function next(){
   if(room)return R.send('ready');
   if(v.over)return start(st.opts,null,st.watch);
   recorded=false;C.nextStep(match);loop(++run);
+}
+function lessonPage(i,choice){
+  lesson=i;const l=K.lessons[i],feedback=choice!=null,win=choice===l.ok;
+  if(win&&!book.lessons.includes(i)){book.lessons.push(i);UI.saveBook()}
+  const pick=(label,j)=>button('answer:'+j,label,(l.card?'pick ':'')+(feedback&&choice===j?(win?'correct':'wrong'):''),'aria-label="Elegir '+(l.card?C.cardName(l.cards[j]):l.answers[j])+'"');
+  panel('lesson',l.title,`<div class="exercise"><div class="eyebrow">Lección ${i+1} de ${K.lessons.length}</div><p>${l.q}</p>
+    ${l.gesture!=null?G.gesture(l.gesture):''}
+    ${l.cards?`<div class="samples">${l.cards.map((id,j)=>l.card?pick(card(id),j):card(id)).join('')}</div>`:''}
+    ${l.answers?row(...l.answers.map(pick)):''}
+    ${feedback?`<div class="feedback"><b>${win?'¡Bien jugado!':'Probá de nuevo'}</b><p>${win?l.why:'Revisá las opciones. Podés volver a elegir.'}</p>
+      ${win?button(i<K.lessons.length-1?'lesson:'+(i+1):'school','Seguir '+icon('go'),'primary'):button('explain','Ver explicación')}</div>`:''}</div>`,'school');
+}
+function review(i){
+  const last=read('bodegon.ultima',null);if(!last)return;
+  const r=last.reviews[i],names=last.cast.map(id=>G.players[id].name), total=last.reviews.length;
+  panel('review','Análisis de partida',`<div class="pages">${ib('back','Anterior','review:'+Math.max(0,i-1))}<b>Mano ${r.no}${r.duel?' · Duelo '+r.duel:''} · ${r.scores.join(' a ')}</b>${ib('go','Siguiente','review:'+Math.min(i+1,total-1))}</div>
+    ${Repeticion.load(r,names,{seat:0,n:last.opts.players})}
+    <p class="tip">${esc(K.analysis(r))} ${esc(Repeticion.alternative(r))}</p>${B.history(r,names,{seat:0,n:last.opts.players})}`,v?'':'stats');
+  Repeticion.frame();
+}
+function career(){
+  panel('career','Camino al campeonato',`<p>${book.stage===8?'¡Campeón nacional! Podés volver a cualquier mesa.':'Ganaste '+book.stage+' de 8 mesas. Cada victoria abre la siguiente.'}</p>
+    <div class="route">${K.stages.map(({i,opts,name,title,hint})=>{
+      const p=G.players[opts.rival],lock=i>book.stage;
+      return button('stage:'+i,G.avatar(p.id)+`<span><b>${i+1}. ${name}</b><small>${p.name} · ${opts.players} jugadores · A ${opts.target}</small>${i===book.stage?`<em>${hint}</em>`:''}</span>`+icon(lock?'lock':i<book.stage?'check':'play'),i===book.stage?'chosen':'',lock?'disabled':'')
+    }).join('')}</div>`);
 }
 function friends(){
   if(!R.here)return;
@@ -10234,7 +10461,26 @@ async function dispatch(action){
         }
       }
       return;
+    case 'stats':return panel(cmd,'Estadísticas',UI.stats());
+    case 'review':return review(i);
+    case 'step':return Repeticion.step(i);
+    case 'animate':return Repeticion.play();
+    case 'forget':return panel(cmd,'Restablecer aprendizaje',`<p>La compu va a olvidar cómo jugás. Conservás tu progreso y tus trofeos.</p>${button('reset','Olvidar mi estilo')}`,'stats');
+    case 'reset':{
+      const saved=UI.session();
+      if(saved?.match?.n===2){
+        saved.match.models[0]=C.newModel();saved.match.self[1]={bluffs:0,wins:0};write('bodegon.pausa',saved);
+      }
+      write('truco.perfil.v1',null);return dispatch('stats');
+    }
+    case 'career':return career();
+    case 'stage':if(i<=book.stage)request(K.stages[i].opts);return;
     case 'rules':return panel(cmd,'Reglamento',$('#tpl-reglamento').innerHTML,from,true);
+    case 'school':return panel(cmd,'Escuela de truco',`<p>${book.lessons.length} de ${K.lessons.length} lecciones completas</p><div class="route">${K.lessons.map((l,j)=>button('lesson:'+j,`<span>${j+1}. ${l.title}</span>`+icon(book.lessons.includes(j)?'check':'go'))).join('')}</div>${row(button('signs','Código de señas'),button('rules','Reglamento'))}`);
+    case 'lesson':return lessonPage(i);
+    case 'answer':return lessonPage(lesson,i);
+    case 'explain':return panel(cmd,K.lessons[lesson].title,`<p>${K.lessons[lesson].why}</p>${button('lesson:'+lesson,'Reintentar','primary')}`,'school');
+    case 'signs':return panel(cmd,'Código de señas',`<div class="signals">${G.codes.map(([kind,name,what],j)=>`<div>${G.gesture(j)}<b>${name}</b>${what}</div>`).join('')}</div>`,'school');
     case 'signal':return panel(cmd,st.names[i],B.signs(v.signals[i],i,true)+row(button(action,'Repetir gesto'),button('close','Volver','primary')));
     case 'options':panel(cmd,'Partida personalizada',UI.options(custom));UI.syncOptions();return;
     case 'start':custom=UI.form();write('bodegon.config',custom);return request(custom);
@@ -10285,6 +10531,7 @@ document.addEventListener('input',e=>{
   if(el.closest('#ajustes'))UI.updatePref(el);
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='position')return Repeticion.seek(+e.target.value);
   if(e.target.closest('#options')){UI.syncOptions();if(panelName==='options')custom=UI.form()}
 });
 document.addEventListener('submit',e=>e.preventDefault());

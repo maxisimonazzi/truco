@@ -306,7 +306,7 @@
       `<text x="${two ? 31 : 30}" y="46">${num}</text><text x="${two ? 31 : 30}" y="46" transform="rotate(180 100 150)">${num}</text></g>`;
   }
 
-  function face(num, palo) {
+  function face(num, palo, deluxe=false) {
     const n = parseInt(num, 10);
     if (NUMS.indexOf(n) < 0) throw new Error('CardArt: numero invalido "' + num + '"');
     palo = norm(palo);
@@ -319,17 +319,21 @@
       body = ace(P, palo);
     } else if (n <= 7) body = pips(P, n, palo);
     else body = (n === 10 ? sota : n === 11 ? caballo : rey)(P, palo);
-    return svg('0 0 200 300', `${FIT} role="img" aria-label="${n} de ${palo}s"`,
-      `<defs>${defs}</defs>${frame(palo)}${body}${indices(n, palo)}`);
+    const relief=deluxe?'<rect x="3" y="3" width="194" height="294" rx="12" fill="none" stroke="#bd8129" stroke-width="4"/><path d="M16 50V16H48M184 250v34h-32M184 50V16h-32M16 250v34h32" fill="none" stroke="#cc9035" stroke-width="2"/>':'';
+    const picture=svg('0 0 200 300', `${FIT} role="img" aria-label="${n} de ${palo}s"`,
+      `<defs>${defs}</defs>${frame(palo)}${relief}${body}${indices(n, palo)}`);
+    return deluxe?picture.replaceAll(CREAM,'#fff0cf').replaceAll(RED,'#aa2441').replaceAll(BLUE,'#224574'):picture;
   }
 
   // ---------------------------------------------------------------- dorso
   const BACK = {
     red: { bg: '#8c1c1c', ln: '#b9443c', dot: '#f1d9b0', gold: '#e2b85c' },
-    blue: { bg: '#1c3668', ln: '#3d64a8', dot: '#dfe7f5', gold: '#e2b85c' }
+    blue: { bg: '#1c3668', ln: '#3d64a8', dot: '#dfe7f5', gold: '#e2b85c' },
+    cerro: { bg: '#52305f', ln:'#956090',dot:'#ffcf76',gold:'#ffe6a1' },
+    litoral: { bg:'#164654',ln:'#288889',dot:'#ffe7a2',gold:'#fff0bf' }
   };
   function back(variant) {
-    const v = BACK[variant === 'blue' ? 'blue' : 'red'], P = uid();
+    const v = Object.hasOwn(BACK,variant)?BACK[variant]:BACK.red, P = uid();
     const dia = (x, y, r) => `<path d="M${x},${y - r}L${x + r},${y}L${x},${y + r}L${x - r},${y}Z"/>`;
     return svg('0 0 200 300', `${FIT} role="img" aria-label="Dorso"`,
       `<defs><pattern id="${P}l" width="12" height="12" patternUnits="userSpaceOnUse" x="4" y="0">` +

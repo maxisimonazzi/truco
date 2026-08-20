@@ -9,11 +9,11 @@ const paused=()=>!!match&&(modal.open||document.hidden);
 function pause(){S.pause(paused());document.body.classList.toggle('paused',paused())}
 function clearToast(){const el=$('#aviso');el.hidden=true;document.body.append(el)}
 function close(){
-  S.stopPreview();clearToast();modal.close();panelName='';backTo='';pause();modal.innerHTML='';
+  Repeticion.stop();S.stopPreview();clearToast();modal.close();panelName='';backTo='';pause();modal.innerHTML='';
   if(v)draw();
 }
 function panel(id,title,body,back='',wide=false){
-  clearToast();S.stopPreview();panelName=id;backTo=back;
+  Repeticion.stop();clearToast();S.stopPreview();panelName=id;backTo=back;
   modal.className=wide?'wide':'';
   modal.setAttribute('aria-label',title);
   modal.innerHTML=`<header>${back?ib('back','Volver'):''}<h2>${esc(title)}</h2>${ib('close','Cerrar')}</header><div class="content">${body}</div>`;
@@ -36,13 +36,20 @@ function save(){
   if(st.watch)return;
   const h=C.currentHand(match);
   if(h.over&&!recorded){
-    recorded=true;
+    recorded=true;rev.push(M.review(match));
     if(match.over){
+      const last={winner:match.winner,cast:st.cast,opts:st.opts,reviews:rev};
+      const earned=K.awards(book).filter(a=>a[2]).length;
+      const before=book.stage;
+      K.completed(book,last);
+      if(book.stage!==before)st.prize=K.prizes[book.stage];
+      UI.saveBook();write('bodegon.ultima',last);
       if(match.n===2){
         const p=UI.profile();
         Object.assign(p,{model0:match.models[0],self1:match.self[1],partidas:(p.partidas||0)+1,ganadas:(p.ganadas||0)+(match.winner===0?1:0)});
         write('truco.perfil.v1',p);
       }
+      if(K.awards(book).filter(a=>a[2]).length>earned)st.earned=true;
     }
   }
   write('bodegon.pausa',match.over?null:{match,cast:st.cast,opts:st.opts,rev,recorded});
@@ -97,6 +104,9 @@ async function loop(id){
     }
     v=fin;
     if(id!==run)return;
+    if(st.prize)toast('Desbloqueaste '+st.prize);
+    else if(st.earned)toast('Nuevo trofeo en tu colección');
+    st.earned=false;st.prize=null;
     if(h.over||!st.watch&&C.actorOf(match)===0){
       st.busy=false;view();return;
     }
@@ -137,6 +147,32 @@ function next(){
   if(room)return R.send('ready');
   if(v.over)return start(st.opts,null,st.watch);
   recorded=false;C.nextStep(match);loop(++run);
+}
+function lessonPage(i,choice){
+  lesson=i;const l=K.lessons[i],feedback=choice!=null,win=choice===l.ok;
+  if(win&&!book.lessons.includes(i)){book.lessons.push(i);UI.saveBook()}
+  const pick=(label,j)=>button('answer:'+j,label,(l.card?'pick ':'')+(feedback&&choice===j?(win?'correct':'wrong'):''),'aria-label="Elegir '+(l.card?C.cardName(l.cards[j]):l.answers[j])+'"');
+  panel('lesson',l.title,`<div class="exercise"><div class="eyebrow">Lección ${i+1} de ${K.lessons.length}</div><p>${l.q}</p>
+    ${l.gesture!=null?G.gesture(l.gesture):''}
+    ${l.cards?`<div class="samples">${l.cards.map((id,j)=>l.card?pick(card(id),j):card(id)).join('')}</div>`:''}
+    ${l.answers?row(...l.answers.map(pick)):''}
+    ${feedback?`<div class="feedback"><b>${win?'¡Bien jugado!':'Probá de nuevo'}</b><p>${win?l.why:'Revisá las opciones. Podés volver a elegir.'}</p>
+      ${win?button(i<K.lessons.length-1?'lesson:'+(i+1):'school','Seguir '+icon('go'),'primary'):button('explain','Ver explicación')}</div>`:''}</div>`,'school');
+}
+function review(i){
+  const last=read('bodegon.ultima',null);if(!last)return;
+  const r=last.reviews[i],names=last.cast.map(id=>G.players[id].name), total=last.reviews.length;
+  panel('review','Análisis de partida',`<div class="pages">${ib('back','Anterior','review:'+Math.max(0,i-1))}<b>Mano ${r.no}${r.duel?' · Duelo '+r.duel:''} · ${r.scores.join(' a ')}</b>${ib('go','Siguiente','review:'+Math.min(i+1,total-1))}</div>
+    ${Repeticion.load(r,names,{seat:0,n:last.opts.players})}
+    <p class="tip">${esc(K.analysis(r))} ${esc(Repeticion.alternative(r))}</p>${B.history(r,names,{seat:0,n:last.opts.players})}`,v?'':'stats');
+  Repeticion.frame();
+}
+function career(){
+  panel('career','Camino al campeonato',`<p>${book.stage===8?'¡Campeón nacional! Podés volver a cualquier mesa.':'Ganaste '+book.stage+' de 8 mesas. Cada victoria abre la siguiente.'}</p>
+    <div class="route">${K.stages.map(({i,opts,name,title,hint})=>{
+      const p=G.players[opts.rival],lock=i>book.stage;
+      return button('stage:'+i,G.avatar(p.id)+`<span><b>${i+1}. ${name}</b><small>${p.name} · ${opts.players} jugadores · A ${opts.target}</small>${i===book.stage?`<em>${hint}</em>`:''}</span>`+icon(lock?'lock':i<book.stage?'check':'play'),i===book.stage?'chosen':'',lock?'disabled':'')
+    }).join('')}</div>`);
 }
 function friends(){
   if(!R.here)return;
@@ -223,7 +259,26 @@ async function dispatch(action){
         }
       }
       return;
+    case 'stats':return panel(cmd,'Estadísticas',UI.stats());
+    case 'review':return review(i);
+    case 'step':return Repeticion.step(i);
+    case 'animate':return Repeticion.play();
+    case 'forget':return panel(cmd,'Restablecer aprendizaje',`<p>La compu va a olvidar cómo jugás. Conservás tu progreso y tus trofeos.</p>${button('reset','Olvidar mi estilo')}`,'stats');
+    case 'reset':{
+      const saved=UI.session();
+      if(saved?.match?.n===2){
+        saved.match.models[0]=C.newModel();saved.match.self[1]={bluffs:0,wins:0};write('bodegon.pausa',saved);
+      }
+      write('truco.perfil.v1',null);return dispatch('stats');
+    }
+    case 'career':return career();
+    case 'stage':if(i<=book.stage)request(K.stages[i].opts);return;
     case 'rules':return panel(cmd,'Reglamento',$('#tpl-reglamento').innerHTML,from,true);
+    case 'school':return panel(cmd,'Escuela de truco',`<p>${book.lessons.length} de ${K.lessons.length} lecciones completas</p><div class="route">${K.lessons.map((l,j)=>button('lesson:'+j,`<span>${j+1}. ${l.title}</span>`+icon(book.lessons.includes(j)?'check':'go'))).join('')}</div>${row(button('signs','Código de señas'),button('rules','Reglamento'))}`);
+    case 'lesson':return lessonPage(i);
+    case 'answer':return lessonPage(lesson,i);
+    case 'explain':return panel(cmd,K.lessons[lesson].title,`<p>${K.lessons[lesson].why}</p>${button('lesson:'+lesson,'Reintentar','primary')}`,'school');
+    case 'signs':return panel(cmd,'Código de señas',`<div class="signals">${G.codes.map(([kind,name,what],j)=>`<div>${G.gesture(j)}<b>${name}</b>${what}</div>`).join('')}</div>`,'school');
     case 'signal':return panel(cmd,st.names[i],B.signs(v.signals[i],i,true)+row(button(action,'Repetir gesto'),button('close','Volver','primary')));
     case 'options':panel(cmd,'Partida personalizada',UI.options(custom));UI.syncOptions();return;
     case 'start':custom=UI.form();write('bodegon.config',custom);return request(custom);
@@ -274,6 +329,7 @@ document.addEventListener('input',e=>{
   if(el.closest('#ajustes'))UI.updatePref(el);
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='position')return Repeticion.seek(+e.target.value);
   if(e.target.closest('#options')){UI.syncOptions();if(panelName==='options')custom=UI.form()}
 });
 document.addEventListener('submit',e=>e.preventDefault());

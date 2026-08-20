@@ -8,6 +8,7 @@ const {createRooms,createServer}=require('../servidor');
 global.window=global;
 require('../src/personajes');
 require('../src/club');
+require('../src/repeticion');
 require('../src/cartas');
 require('../assets/mazos/mazos');
 require('../assets/dorsos/dorsos');
@@ -66,6 +67,15 @@ test('falta, envido no querido acumulado y pica pica',()=>{
   m.scores=[16,10];assert.equal(C.faltaPts(m,1),14);
   C.startDeal(m);assert.equal(m.deal.kind,'pica');assert.equal(C.faltaPts(m,0),6);
   assert.equal(C.envidoNoQuerido(['envido','envido','real','falta']),7);
+});
+test('el análisis conoce solo repartos completos y la estadística suma puntos efectivos',()=>{
+  const m=table({target:15},['6e 7e 2c','4c 10b 11o']);
+  m.scores=[14,0];act(m,'envido');act(m,'quiero');
+  const b=Club.empty(),r=M.review(m);
+  Club.completed(b,{winner:m.winner,cast:['vos','rosa'],opts:{skill:'normal',stage:0},reviews:[r]});
+  assert.equal(b.env,1);assert.equal(b.stage,1);assert.equal(b.wins,1);assert.equal(b.byRival.rosa.games,1);
+  assert.equal(Club.odds(r.hands[0],true),100);
+  assert.match(Club.analysis(r),/33 de envido/);
 });
 test('actuación correcta para una subida directa y una diferida',()=>{
   const m=table();
@@ -150,6 +160,28 @@ test('las señas de flor comunican el mismo valor que recibe la computadora',()=
   assert.equal(ai.partners[0].florVal,v.signals[2].tantos);
   assert.deepEqual(v.signals[2].bravas,['7e']);
   assert(!v.signals[1]&&!v.hands[1]);
+});
+test('las ocho mesas se desbloquean de a una y solo al ganar',()=>{
+  const b=Club.empty();
+  for(const {opts} of Club.stages){
+    assert.equal(b.stage,opts.stage);
+    const m={opts,cast:Gente.cast(opts),reviews:[],winner:1};
+    assert.equal(new Set(m.cast).size,opts.players);
+    Club.completed(b,m);assert.equal(b.stage,opts.stage);
+    m.winner=0;Club.completed(b,m);Club.completed(b,m);
+    assert.equal(b.stage,opts.stage+1);
+  }
+  assert.equal(b.wins,16);assert.equal(b.games,24);assert.equal(b.best,2);
+  assert(Club.awards(b).at(-1)[2]);
+  for(const c of C.DECK)assert.match(CardArt.face(c.n,c.p,true),/<svg/);
+});
+test('el repaso resuelve el abandono a cartas vistas en los dos sentidos',()=>{
+  const pair=['1e 1b 7e','4c 5b 6c'];
+  for(const win of [true,false]){
+    const m=table({},win?pair:pair.slice().reverse());
+    act(m,'mazo');
+    assert.match(Repeticion.alternative(M.review(m)),win?/todavía podías ganar/:/el rival podía ganar/);
+  }
 });
 test('guardar y reabrir conserva turno, cartas y cantos apilados',()=>{
   const m=table({players:4});

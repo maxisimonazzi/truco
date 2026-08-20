@@ -77,8 +77,9 @@ function moves(v,names,st){
     const done=net?.cup&&net.results.length===3, ready=net?.ready.includes(net.i);
     const pts=v.log.filter(e=>e.k==='pts').map(e=>`${team(v,e.team)} +${e.pts} ${e.why}`).join(' · ');
     return `<div class="endline"><div><strong>${winner} ${v.over?'el partido':'la mano'}</strong><small>${esc(pts)}</small></div>
-    ${st.busy?'':`<div class="row">
+    ${st.busy?'':`<div class="row">${v.over&&!net&&!st.watch?button('review:0','Revisar') :''}
       ${v.over?button(net?done?'leave':'exit':'home',net?'Salir':'Menú'):''}
+      ${!net&&v.over&&yours&&st.opts.stage!=null&&st.opts.stage<7?button('stage:'+(st.opts.stage+1),'Próxima mesa','primary'):''}
       ${done?button('chat','Podio','primary'):spectator&&net||ready?'<span>Esperando…</span>':button('next',next+icon('go',16),'primary')}</div>`}</div>`;
   }
   const list=v.actions.filter(a=>a.t!=='play');
