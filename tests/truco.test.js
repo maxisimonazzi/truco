@@ -6,11 +6,14 @@ const path=require('node:path');
 const C=require('../src/motor'),M=require('../src/mesa');
 const {createRooms,createServer}=require('../servidor');
 global.window=global;
+require('../src/personajes');
+require('../src/club');
 require('../src/cartas');
 require('../assets/mazos/mazos');
 require('../assets/dorsos/dorsos');
 require('../assets/audio/sonidos');
 require('../assets/audio/voces/voces');
+require('../src/sonido');
 
 function table(opts={},cards){
   const m=C.newMatch({mano:0,...opts});C.startDeal(m);
@@ -63,6 +66,15 @@ test('falta, envido no querido acumulado y pica pica',()=>{
   m.scores=[16,10];assert.equal(C.faltaPts(m,1),14);
   C.startDeal(m);assert.equal(m.deal.kind,'pica');assert.equal(C.faltaPts(m,0),6);
   assert.equal(C.envidoNoQuerido(['envido','envido','real','falta']),7);
+});
+test('actuación correcta para una subida directa y una diferida',()=>{
+  const m=table();
+  act(m,'truco');act(m,'retruco');
+  const e=C.currentHand(m).log.at(-1);assert.equal(e.subida,true);
+  assert.equal(e.text,'¡Quiero retruco!');
+  const b=table();act(b,'truco');act(b,'quiero');act(b,'play',C.currentHand(b).cards[0][0].id);
+  act(b,'retruco');assert.equal(C.currentHand(b).log.at(-1).text,'¡Retruco!');
+  assert.equal(Sonido.valid({t:'Envido, envido.'},'envido',{}),false);
 });
 function room(players,cup=false){
   const {api}=createRooms();
@@ -139,6 +151,15 @@ test('las señas de flor comunican el mismo valor que recibe la computadora',()=
   assert.deepEqual(v.signals[2].bravas,['7e']);
   assert(!v.signals[1]&&!v.hands[1]);
 });
+test('guardar y reabrir conserva turno, cartas y cantos apilados',()=>{
+  const m=table({players:4});
+  act(m,'truco');act(m,'envido');
+  const restored=JSON.parse(JSON.stringify(m));
+  for(const game of [m,restored]){act(game,'quiero');act(game,'quiero')}
+  assert.deepEqual(m.scores,restored.scores);
+  assert.deepEqual(C.legal(m,C.actorOf(m)),C.legal(restored,C.actorOf(restored)));
+  assert.deepEqual(M.view(m,0).hands,M.view(restored,0).hands);
+});
 test('la sala mantiene el Elo total y una recarga deshabilita el micrófono',()=>{
   const call=room(2);
   call(0,'voice',{enabled:true});
@@ -154,4 +175,8 @@ test('la sala mantiene el Elo total y una recarga deshabilita el micrófono',()=
   const rows=call(0,'ranking').rows;
   assert.equal(rows.length,2);
   assert.deepEqual(rows.map(r=>r.rating),[1012,988]);
+});
+test('manifiestos de ambiente y efectos completos',()=>{
+  const files=[...TRUCO_SONIDOS.ambiente.map(a=>a.f),...Object.values(TRUCO_SONIDOS.sfx).flat()];
+  for(const f of files)assert(fs.statSync(path.join(__dirname,'..',TRUCO_SONIDOS.base,f)).size>500,f);
 });

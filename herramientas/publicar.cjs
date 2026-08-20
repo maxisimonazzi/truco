@@ -24,7 +24,8 @@ function inventario() {
   const ctx = vm.createContext({});
   ctx.window = ctx;
   for (const script of ['assets/mazos/mazos.js', 'assets/dorsos/dorsos.js',
-    'assets/audio/sonidos.js', 'assets/audio/voces/voces.js']) {
+    'assets/audio/sonidos.js', 'assets/audio/voces/voces.js',
+    'src/sonido.js']) {
     vm.runInContext(source(script), ctx, { filename: script });
   }
   const paths = new Set();
@@ -32,6 +33,9 @@ function inventario() {
     for (const c of DECK) paths.add(d.dir + c.id + d.ext);
   }
   for (const d of ctx.TRUCO_DORSOS) paths.add(d.f);
+  for (const [, name] of source('src/estilos.css').matchAll(/url\(\.\.\/(assets\/arte\/[\w-]+\.webp)\)/g)) {
+    paths.add(name);
+  }
   const fx = ctx.TRUCO_SONIDOS;
   for (const clip of [...fx.ambiente, ...fx.musica]) paths.add(fx.base + clip.f);
   for (const clip of Object.values(fx.sfx).flat()) paths.add(fx.base + clip);
