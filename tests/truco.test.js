@@ -3,9 +3,12 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const banco=require('../herramientas/publicar.cjs').leerBanco();
+const recurso=ruta=>Buffer.from(banco[ruta][1],'base64');
 const C=require('../src/motor'),M=require('../src/mesa');
 const {createRooms,createServer}=require('../servidor');
 global.window=global;
+require('../assets/audio/mesa/banco');
 require('../src/personajes');
 require('../src/club');
 require('../src/repeticion');
@@ -85,6 +88,25 @@ test('actuación correcta para una subida directa y una diferida',()=>{
   const b=table();act(b,'truco');act(b,'quiero');act(b,'play',C.currentHand(b).cards[0][0].id);
   act(b,'retruco');assert.equal(C.currentHand(b).log.at(-1).text,'¡Retruco!');
   assert.equal(Sonido.valid({t:'Envido, envido.'},'envido',{}),false);
+});
+test('las siete voces tienen cantos, tantos y archivos reproducibles',()=>{
+  Sonido.configure({voces:true,charla:'mesa'},false);
+  const v={scores:[0,0],target:15};
+  assert.equal(Object.keys(TOMAS_NUEVAS).length,7);
+  for(const [id,clips] of Object.entries(TOMAS_NUEVAS)){
+    for(const key of [...Object.keys(M.names),'buenas','conflorquiero','conflornoquiero','primero']){
+      assert(clips[key]?.length,id+' '+key);
+    }
+    for(const a of Object.values(clips))for(const c of a)assert(recurso(c.src).length>800);
+    for(const key of ['vale4','retruco'])for(const subida of [true,false]){
+      const sel=Sonido.line(Gente.players[id],{key,subida},v);
+      assert.equal(/\bquiero\b/i.test(sel.text),subida,id+key);
+      assert(sel.clips[0].src);
+    }
+    for(const n of [0,1,2,3,4,5,6,7,...Array.from({length:19},(_,i)=>i+20)]){
+      assert(Sonido.line(Gente.players[id],{key:'decl',n},v).clips[0]?.src,id+n);
+    }
+  }
 });
 function room(players,cup=false){
   const {api}=createRooms();

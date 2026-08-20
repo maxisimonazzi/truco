@@ -1,6 +1,12 @@
 (function(root){
 'use strict';
 const library=root.TRUCO_VOCES, fx=root.TRUCO_SONIDOS;
+if(fx){
+  fx.ambiente.push({id:'patio',nombre:'Patio',f:'ambiente/patio.mp3'},
+    {id:'club',nombre:'Club de barrio',f:'ambiente/club.mp3'},
+    {id:'final',nombre:'Tribuna',f:'ambiente/final.mp3'});
+  fx.sfx.aplausos=['sfx/aplausos.mp3'];
+}
 let entorno='bodegon';
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const levels={ninguna:0,cantos:1,mesa:2,charla:3};
@@ -20,7 +26,9 @@ function valid(c,key,e) {
 function choose(person,key,e,mood) {
   const voice=person.voz;
   const original=library?.clips[voice]?.[key]||[];
-  let pool=original.filter(c=>valid(c,key,e));
+  const recorded=root.TOMAS_NUEVAS?.[person.id]?.[key]||[];
+  let pool=recorded.filter(c=>valid(c,key,e));
+  if (!pool.length)pool=original.filter(c=>valid(c,key,e));
   // Si el banco viejo no tiene una fórmula compatible, conservar el subtítulo.
   if(!pool.length)return null;
   const track=person.id+'-'+key, history=last.get(track)||[];
@@ -38,6 +46,12 @@ function line(person,e,v){
   const mood=tense&&Math.random()<.45?'nervioso':e.subida||e.key==='falta'?'efusivo':
     Math.random()<.65?person.mood:pick(['tranquilo','picaro','efusivo']);
   let key=e.key;
+  if(key==='decl'&&root.TOMAS_NUEVAS?.[person.id]){
+    const n=choose(person,'n_'+e.n,e,mood);
+    const better=e.tipo==='mejores'&&choose(person,'mejores',e,mood);
+    // Usar siempre el mismo personaje. La pantalla conserva la fórmula completa.
+    return {text:e.text, clips:[n,better].filter(Boolean)};
+  }
   if(key==='decl')key=(e.tipo==='mejores'?'mejores':'tengo')+(e.flor?'flor':'')+'_'+e.n;
   if(key==='noquiero'&&e.text!=='No quiero')key='conflornoquiero';
   const keys=e.text?.startsWith('El envido está primero')?['primero',key]:[key];
@@ -105,6 +119,7 @@ function pause(b){
 root.Sonido={sfx,line,speak,cancel,pause,valid,
   configure(o,on=enabled,stage){
     if(!on||stage===null)entorno='bodegon';
+    else if(Number.isInteger(stage))entorno=['patio','bodegon','club','patio','club','bodegon','final','final'][stage];
     options=o;enabled=on;if(o.silencio||!on)cancel();else if(vocal){if(!o.voces||!levels[o.charla])cancel();else vocal.volume=o.volVoces}bg()},
   sample(person,key='truco'){
     cancel();const t=line(person,{key,text:key==='noquiero'?'No quiero':'',subida:key==='retruco'||key==='vale4'},{scores:[0,0],target:30});

@@ -91,7 +91,7 @@ function home(){
 function settings(){
   const sound=TRUCO_SONIDOS;
   return `<div id="ajustes" class="stack">
-  <h3>Voces de la mesa</h3>
+  <div class="row voiceTitle"><h3>Voces de la mesa</h3>${button('audition',icon('volume',18)+'Probar voces')}</div>
   <div class="fields">
   ${select('charla','Diálogo',[['ninguna','Solo texto'],['cantos','Solo cantos'],['mesa','Conversación'],['charla','Bien charlatanes']],pref.charla)}</div>
   ${row(toggle('silencio','Silenciar todo'),toggle('voces','Voces'),toggle('efectos','Efectos'))}

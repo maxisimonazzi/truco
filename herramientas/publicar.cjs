@@ -24,7 +24,7 @@ function inventario() {
   const ctx = vm.createContext({});
   ctx.window = ctx;
   for (const script of ['assets/mazos/mazos.js', 'assets/dorsos/dorsos.js',
-    'assets/audio/sonidos.js', 'assets/audio/voces/voces.js',
+    'assets/audio/sonidos.js', 'assets/audio/voces/voces.js', 'assets/audio/mesa/banco.js',
     'src/sonido.js']) {
     vm.runInContext(source(script), ctx, { filename: script });
   }
@@ -39,7 +39,7 @@ function inventario() {
   const fx = ctx.TRUCO_SONIDOS;
   for (const clip of [...fx.ambiente, ...fx.musica]) paths.add(fx.base + clip.f);
   for (const clip of Object.values(fx.sfx).flat()) paths.add(fx.base + clip);
-  for (const voices of [ctx.TRUCO_VOCES.clips]) {
+  for (const voices of [ctx.TRUCO_VOCES.clips, ctx.TOMAS_NUEVAS]) {
     for (const person of Object.values(voices)) {
       for (const clip of Object.values(person).flat()) paths.add(clip.src || ctx.TRUCO_VOCES.base + clip.f);
     }

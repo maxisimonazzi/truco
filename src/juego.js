@@ -74,9 +74,26 @@ async function say(e,id){
   else await wait(390+Math.min(400,e.text.length*11),id);
   if(id===run){await wait(90,id);if(id===run)st.bubble=null}
 }
+function aside(h){
+  if(st.watch||!pref.voces||pref.silencio||!['mesa','charla'].includes(pref.charla)||!h.over||recorded)return;
+  const s=h.seats.find(x=>x%2===1),isChat=pref.charla==='charla';
+  if(!match.over&&Math.random()>(isChat?.7:.19))return;
+  const win=(match.over?match.winner:h.winner)===1;
+  // Un comentario nunca revela la carta de una mano en curso.
+  const key=match.over?(win?'q_ganar':'q_perder'):win?'q_apuro':'q_buena';
+  if(match.over&&isChat){
+    const earlier=rev.findLast(r=>r.bluffs.some(b=>b.seat===s&&b.won));
+    if(earlier&&win)return {seat:s,key:'q_mentira',text:'¡Te la creíste!'};
+  }
+  if(!match.over&&(st.lastAside===key||!isChat&&match.handNo-(st.lastComment??-2)<3))return;
+  st.lastComment=match.handNo;
+  st.lastAside=key;
+  const text={q_ganar:'¡Vamos todavía!',q_perder:'Me ganaste. Revancha.',q_apuro:'Se puso lindo esto.',q_buena:'Bien jugado, che.'}[key];
+  return {seat:s,key,text};
+}
 async function loop(id){
   while(id===run){
-    const events=match.ev.splice(0), h=C.currentHand(match);
+    const events=match.ev.splice(0), h=C.currentHand(match),comment=aside(h);
     save();
     st.busy=true;st.deal=events.some(e=>e.k==='deal');st.play=events.find(e=>e.k==='play')?.card;
     const prev=v;
@@ -99,10 +116,11 @@ async function loop(id){
       if(e.k==='round'&&e.result==='P'){toast('Parda');if(!await wait(320,id))return}
       if(e.k==='gameEnd'){
         S.sfx(e.winner===0?'ganar':'perder',.55);
+        if(e.winner===0&&st.opts.stage!=null)S.sfx('aplausos',.8);
       }
       if(id!==run)return;
     }
-    v=fin;
+    v=fin;if(comment)await say(comment,id);
     if(id!==run)return;
     if(st.prize)toast('Desbloqueaste '+st.prize);
     else if(st.earned)toast('Nuevo trofeo en tu colección');
@@ -250,6 +268,15 @@ async function dispatch(action){
     case 'mute':pref.silencio=!pref.silencio;UI.savePrefs();return v?draw():UI.home();
     case 'settings':return panel(cmd,'Opciones',UI.settings(),v?'menu':'');
     case 'collection':return panel(cmd,'Colección',UI.collection(),from);
+    case 'audition':return panel(cmd,'Voces del bodegón',`<p>Elegí un canto y tocá el nombre de un rival. Probá varias veces para escuchar otras interpretaciones.</p>
+    ${UI.select('prueba','Qué querés escuchar',[['truco','Truco'],['retruco','Quiero retruco'],['vale4','Quiero vale cuatro'],['quiero','Quiero'],['noquiero','No quiero'],
+      ['envido','Envido'],['real','Real envido'],['falta','Falta envido'],['primero','El envido está primero'],['buenas','Son buenas'],
+      ['flor','Flor'],['contraflor','Contraflor'],['resto','Contraflor al resto'],['achico','Con flor me achico'],['mazo','Me voy al mazo'],
+      ['q_buena','Buena jugada'],['q_ganar','Festejo']],'truco')}<div class="route">
+      ${G.all.filter(p=>p.id!=='vos').map(p=>{
+        const portrait=G.avatar(p.id);
+        return button('sample:'+p.id,portrait+`<span><b>${p.name}</b><small>${p.nick}</small></span>`+icon('volume'));
+      }).join('')}</div>`,'settings');
     case 'sample':if(!S.sample(G.players[arg],$('[name=prueba]')?.value||'truco'))toast('Revisá el volumen, las voces y el modo de diálogo.');
       else{
         const avatar=$('[data-do="sample:'+arg+'"] .portrait');
