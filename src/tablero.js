@@ -83,13 +83,55 @@ function moves(v,names,st){
       ${done?button('chat','Podio','primary'):spectator&&net||ready?'<span>Esperando…</span>':button('next',next+icon('go',16),'primary')}</div>`}</div>`;
   }
   const list=v.actions.filter(a=>a.t!=='play');
+  const tips=[];
   const buttons=list.map(a=>{
     const t=a.t, yes=t==='quiero', no=t==='noquiero'||t==='achico',env=C.ENV_CALLS.includes(t);
     const extra=env&&v.envSeat!=null&&v.envSeat!==v.seat?`<small>por ${esc(names[v.envSeat])}</small>`:'';
-    return button('act:'+t,M.label(a,v)+extra,yes||t==='flor'?'primary':t==='mazo'?'mazo':no?'decline':env?'env':'raise');
+    const hint=M.hint(t,v);
+    if(hint)tips.push(`<div role="tooltip" id="pista-${t}" class="pista" hidden>${esc(hint)}</div>`);
+    return button('act:'+t,M.label(a,v)+extra,yes||t==='flor'?'primary':t==='mazo'?'mazo':no?'decline':env?'env':'raise',
+      hint?`aria-describedby="pista-${t}"`:'');
   });
   return `<div class="turn ${v.seat===v.actor?'your':''}">${detail(v,names,st)}</div>
-  <div class="moves">${buttons.join('')}</div>`;
+  <div class="moves">${buttons.join('')}</div>${tips.join('')}`;
+}
+// Una espera real también con las animaciones desactivadas. El toque sigue jugando de inmediato.
+const app=UI.$('#app');
+let hintTimer,anchor,tip;
+function hideHint(){
+  clearTimeout(hintTimer);
+  if(tip)tip.hidden=true;
+  anchor=tip=null;
+}
+function scheduleHint(e){
+  const b=e.target;
+  if(!b.matches('.moves button[aria-describedby]')||e.pointerType==='touch')return;
+  if(e.type==='focusin'&&!b.matches(':focus-visible'))return;
+  hideHint();
+  anchor=b;
+  hintTimer=setTimeout(()=>{
+    if(!b.isConnected||document.hidden||UI.$('#modal').open)return;
+    tip=document.getElementById(b.getAttribute('aria-describedby'));
+    const r=b.getBoundingClientRect();
+    tip.hidden=false;
+    const left=r.left+(r.width-tip.offsetWidth)/2;
+    tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,left))+'px';
+    const top=b.closest('.moves').getBoundingClientRect().top;
+    tip.style.top=Math.max(8,top-tip.offsetHeight-8)+'px';
+  },1300);
+}
+app.addEventListener('pointerenter',scheduleHint,true);
+app.addEventListener('focusin',scheduleHint);
+for(const type of ['pointerleave','focusout'])app.addEventListener(type,e=>{
+  if(e.target===anchor)hideHint();
+},true);
+app.addEventListener('pointerdown',hideHint,true);
+window.addEventListener('resize',hideHint);
+document.addEventListener('visibilitychange',hideHint);
+function dismissHint(){
+  if(!tip)return false;
+  hideHint();
+  return true;
 }
 function logLine(e,names,v){
   const n=esc(names[e.seat]),who=esc(names[e.winSeat]);
@@ -109,6 +151,7 @@ function history(r,names,v=r){
   return `<ol class="record">${items.map(s=>`<li>${s}</li>`).join('')}</ol>`||'';
 }
 function render(v,st){
+  hideHint();
   const {cast,names,opts,net}=st;
   const order=v.seats.length===2?['south','north']:v.n===4?['south','east','north','west']:['south','se','ne','north','nw','sw'];
   const idx=Math.max(0,v.seats.indexOf(v.seat));
@@ -136,5 +179,5 @@ function render(v,st){
   const text=last?names[last.seat]+' '+last.text:v.end?'Fin de la mano':detail(v,names,st);
   if(UI.$('#lectura').textContent!==text)UI.$('#lectura').textContent=text;
 }
-root.Tablero={render,history,signs,team,logLine};
+root.Tablero={render,history,signs,team,logLine,dismissHint};
 })(globalThis);

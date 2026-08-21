@@ -374,7 +374,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
   if(modal.open){if(e.key==='Enter'&&e.target.id==='msg')dispatch('send');return}
   if(!v)return;
-  if(e.key==='Escape'){e.preventDefault();dispatch('menu')}
+  if(e.key==='Escape'){e.preventDefault();if(!B.dismissHint())dispatch('menu')}
   if(['Enter',' '].includes(e.key)&&v.end&&!e.target.closest('button')){
     e.preventDefault();
     if(!room||v.seat>=0&&!room.ready.includes(room.i)&&!(room.cup&&room.results.length===3))next();

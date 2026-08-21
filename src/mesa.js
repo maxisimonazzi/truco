@@ -38,7 +38,8 @@ function view(m,seat,watch=false) {
     stakes:stakes(m,h,top), value:1+h.truco, right:h.trucoTeam, env:h.env.calls.slice(), end:h.over,
     reason:h.reason, won:h.winner, pts:h.pts.slice(), folded:{...h.folded}, signals:{}, counts:[], hands:{},
     rounds:h.rounds.map(r=>({result:r.result,win:r.winSeat,plays:r.plays.map(p=>({seat:p.seat,id:p.card.id}))})),
-    log:h.log.map(e=>({...e})), shown:{} };
+    log:h.log.map(e=>({...e})), shown:{}, extraMazo: !!C.RULES.mazoEnvido && actions.some(a=>a.t==='mazo') && actions.some(a=>a.t==='envido') &&
+      (top?.kind==='truco'||!h.seats.some(x=>x!==seat&&!h.folded[x]&&teamOf(x)===teamOf(seat))) };
   for (const part of m.deal.hands) for (const s of part.seats) {
     state.counts[s]=part.cards[s].length;
     if (s===seat||watch) state.hands[s]=ids(part.cards[s]);
@@ -58,6 +59,23 @@ function label(a,v) {
   if(v.top?.kind==='flor' && ['quiero','noquiero','achico'].includes(a.t))return 'Con flor '+names[a.t].toLowerCase();
   return names[a.t];
 }
+function hint(t,v) {
+  const points=n=>n===1?'1 punto':n+' puntos';
+  const give=n=>'El rival suma '+points(Math.min(n,v.target-v.scores[1-teamOf(v.seat)]))+'.';
+  if(t==='mazo'){
+    if(!v.top&&v.seats.some(x=>x!==v.seat&&teamOf(x)===teamOf(v.seat)&&!v.folded[x]))return 'Tu equipo sigue jugando.';
+    if(v.extraMazo){
+      if(v.scores[1-teamOf(v.seat)]===v.target-1)return give(1);
+      if(v.flor&&!v.top)return 'El rival suma 2 puntos si nadie tiene flor.';
+      return 'El rival suma 2 puntos, uno de truco y otro de envido.';
+    }
+    return give(v.stakes?.no??v.value);
+  }
+  if(!v.stakes)return '';
+  if(t==='noquiero'||t==='achico')return give(v.stakes.no);
+  if(t==='quiero')return v.stakes.si==='partido'?'Se juega el partido.':'Se juegan '+points(v.stakes.si)+'.';
+  return '';
+}
 function called(v) {
   if(!v.top) return '';
   if(v.top.kind==='envido')return v.env.map(k=>names[k]).join(' + ');
@@ -72,7 +90,7 @@ function review(m) {
     won:h.winner,reason:h.reason,bluffs:h.aiBluff.map(b=>({...b})),log:h.log.slice(),
     choices:h.hist.map(x=>({...x}))};
 }
-const api={view,options,label,called,names,review};
+const api={view,options,label,hint,called,names,review};
 if(typeof module!=='undefined') module.exports=api;
 else root.Mesa=api;
 })(globalThis);

@@ -25,7 +25,7 @@ function inventario() {
   ctx.window = ctx;
   for (const script of ['assets/mazos/mazos.js', 'assets/dorsos/dorsos.js',
     'assets/audio/sonidos.js', 'assets/audio/voces/voces.js', 'assets/audio/mesa/banco.js',
-    'src/sonido.js']) {
+    'assets/audio/cadencia/clips.js', 'src/sonido.js']) {
     vm.runInContext(source(script), ctx, { filename: script });
   }
   const paths = new Set();
@@ -44,6 +44,7 @@ function inventario() {
       for (const clip of Object.values(person).flat()) paths.add(clip.src || ctx.TRUCO_VOCES.base + clip.f);
     }
   }
+  for (const clip of Object.keys(ctx.CADENCIA)) paths.add('assets/audio/cadencia/' + clip.replace('/', '-'));
   return [...paths].sort();
 }
 

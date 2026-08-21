@@ -12,8 +12,8 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const levels={ninguna:0,cantos:1,mesa:2,charla:3};
 const last=new Map(), active=new Set(), loops=new Map();
 let options={}, enabled=false, paused=false, vocal=null, generation=0;
-const clipTime=c=>c.d;
-const clipUrl=c=>c.src||library.base+c.f;
+const clipTime=c=>root.CADENCIA?.[c.f]??c.d;
+const clipUrl=c=>c.src||(root.CADENCIA?.[c.f]?'assets/audio/cadencia/'+c.f.replace('/','-'):library.base+c.f);
 function valid(c,key,e) {
   const line=c.t.toLowerCase();
   if (/^(jeje|ja,|ji,)|truquito|envidito|florcita|truu|ooo|mmm/i.test(line))return false;

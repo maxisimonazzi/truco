@@ -10,7 +10,7 @@ const RULES = {
   // Puntaje del reglamento de la Asociación Argentina de Truco (ASART). Envido querido: se suman
   // (envido 2, real envido 3). No querido: lo que valía lo querido hasta el canto anterior, o 1 si
   // hubo un solo canto (E-E = 2, E-E-R = 4, E-E-R-F = 7). Falta envido: ver faltaPts.
-  mazoEnvido: 1,           // irse al mazo con el envido todavía abierto: 1 de envido además del truco
+  mazoEnvido: 1,           // un tanto adicional si el equipo que se retira todavía podía abrir el envido
   pardaSale: 'mismo',      // tras una parda sale el mismo que salió en esa baza
   // Flor: sola vale 3 por flor. Flor contra flor es una escalera donde no querer paga lo que valía
   // el escalón anterior: flor (no querida 3 al primero, querida 4), contraflor (4 / 6) y
@@ -358,7 +358,6 @@ function act(m, a) {
     }
     case 'mazo': {
       const asAnswer = top && top.kind === 'truco';
-      const hadFlor = m.florOn && h.flor.holders.length > 0;
       say(m, s, 'mazo', SAY.mazo);
       const er = h.env.result, fr = h.flor.result;
       if (er && er.querido && er.seat === s) emit(m, { k: 'muestra', seat: s, que: 'tantos', v: er.v });
@@ -369,15 +368,17 @@ function act(m, a) {
         h.folded[s] = true; h.foldedAt[s] = h.rounds.length - 1; h.cards[s] = [];
         emit(m, { k: 'fold', seat: s });
         const r = curRound(h);
+        if (h.rounds.length === 1) autoFlores(m, h, false);
+        if (m.over) break;
         if (roundDone(h, r)) resolveRound(m, h);
         else h.turn = nextSeat(h, s);
         break;
       }
       if (h.rounds.length === 1) autoFlores(m, h, true);
       if (m.over) break;
-      // Lo que se juega cuenta como no querido. Si el envido todavía estaba abierto (primera baza,
-      // sin envido, sin flor y sin truco querido), el rival cobra además 1 de envido.
-      h.mazoEnvido = !!RULES.mazoEnvido && h.env.status === 'open' && !hadFlor;
+      // El envido puede seguir abierto para el rival cuando el equipo que se
+      // retira ya tiró. La flor obligatoria, si la hubo, acaba de cerrarlo.
+      h.mazoEnvido = !!RULES.mazoEnvido && envidoSeat(m, h, s) != null;
       let pts;
       if (asAnswer) { h.pend.pop(); resolveBluff(m, h, top, true); pts = TRUCO_PTS[top.level - 1]; }
       else pts = TRUCO_PTS[h.truco];
@@ -1278,7 +1279,7 @@ function expectedPts(m, h, pre, a, s, e) {
     if (a.t === 'mazo') {
       // solo cuando se va todo el equipo (o contesta un truco yéndose): ahí se pierde la mano
       const todos = (pre.top && pre.top.kind === 'truco') || !h.seats.some(x => x !== s && team(x) === team(s) && !pre.folded[x]);
-      return todos && refMazoEnvido(m, h, pre) ? 1 : -1;
+      return todos && refMazoEnvido(m, h, pre, s) ? 1 : -1;
     }
     if (!pre.top || pre.top.kind !== 'envido') return -1;
     const key = pre.calls.join(',');
@@ -1301,11 +1302,11 @@ function expectedPts(m, h, pre, a, s, e) {
   }
   return -1;
 }
-// ASART 8.4: irse al mazo con el turno del envido sin terminar (primera baza, sin envido cantado,
-// sin truco querido y sin flor) da además 1 punto de envido, como no querido
-function refMazoEnvido(m, h, pre) {
+// El verificador reconstruye el derecho a cantar desde el estado anterior.
+function refMazoEnvido(m, h, pre, s) {
   const noFlor = !(m.florOn && h.flor.holders.length > 0);
-  return pre.rounds === 1 && pre.calls.length === 0 && pre.truco === 0 && noFlor;
+  const habilitado = h.seats.some(x => team(x) === team(s) && !pre.folded[x] && !pre.played0[x]);
+  return habilitado && pre.rounds === 1 && pre.calls.length === 0 && pre.truco === 0 && noFlor;
 }
 function refTeam(m, h, pre, a, s, e) {
   const bestOf = (part, val) => { let b = null, bv = -1; for (const x of h.seats) if (part(x)) { const v = val(h.orig[x]); if (v > bv) { bv = v; b = x; } } return team(b); };
@@ -1476,7 +1477,7 @@ function runMatch(cfg, rep, o, g) {
     const had = w => m.ev.some(e => e.k === 'pts' && e.why === w);
     if (h.over && /^(bazas|noquiero|mazo)$/.test(h.reason) && !had('truco')) bad('mano terminada sin anotar sus puntos (' + h.reason + ')');
     if (pre.top && pre.top.kind === 'envido' && (a.t === 'quiero' || a.t === 'noquiero') && !had('envido')) bad('envido resuelto sin anotar');
-    if (a.t === 'mazo' && refMazoEnvido(m, h, pre) && !had('envido') && h.reason === 'mazo') bad('mazo con el envido abierto sin su punto de envido');
+    if (a.t === 'mazo' && refMazoEnvido(m, h, pre, s) && !had('envido') && h.reason === 'mazo') bad('mazo con derecho a envido sin su punto de envido');
     if (!preFR && h.flor.result && !had('flor') && h.reason !== 'fin') bad('flor resuelta sin anotar');
     m.ev.length = 0;
     for (let t = 0; t < 2; t++) {

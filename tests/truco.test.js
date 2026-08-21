@@ -17,6 +17,7 @@ require('../assets/mazos/mazos');
 require('../assets/dorsos/dorsos');
 require('../assets/audio/sonidos');
 require('../assets/audio/voces/voces');
+require('../assets/audio/cadencia/clips');
 require('../src/sonido');
 
 function table(opts={},cards){
@@ -55,9 +56,74 @@ test('se respeta la primera carta del último compañero activo',()=>{
   for(let s=0;s<3;s++)act(m,'play',h.cards[s][0].id);
   act(m,'truco');assert(!C.legal(m,0).some(a=>C.ENV_CALLS.includes(a.t)));
 });
+test('un mazo individual deja a su compañero en juego y la flor obligatoria se cobra una vez',()=>{
+  const m=table({players:4,flor:true},['4b 5o 7e','1b 3b 2b','6c 6e 12b','2c 5c 7c']);
+  act(m,'mazo');const h=C.currentHand(m);
+  assert.equal(h.over,false);assert(h.folded[0]);assert.deepEqual(m.scores,[0,6]);
+  assert.equal(h.log.filter(e=>e.key==='flor').length,2);
+  act(m,'play','2b');assert.deepEqual(m.scores,[0,6]);
+});
 test('en un duelo el mazo con envido abierto cede dos, el no quiero cede uno',()=>{
   let m=table();act(m,'mazo');assert.deepEqual(m.scores,[0,2]);
   m=table();act(m,'truco');act(m,'noquiero');assert.deepEqual(m.scores,[1,0]);
+});
+test('si mano ya tiró y el pie le canta truco, al mazo y no quiero ceden un solo tanto',()=>{
+  for(const mano of [0,1])for(const t of ['mazo','noquiero']){
+    const m=table({mano}),h=C.currentHand(m);
+    act(m,'play',h.cards[mano][0].id);
+    act(m,'truco');
+    const v=M.view(m,mano);
+    assert.equal(v.extraMazo,false);
+    assert.equal(M.hint(t,v),'El rival suma 1 punto.');
+    act(m,t);
+    assert.equal(h.over,true);
+    assert.deepEqual(m.scores,mano===0?[0,1]:[1,0]);
+    assert.deepEqual(h.log.filter(e=>e.k==='pts').map(e=>e.why),['truco']);
+  }
+});
+test('el mazo en el turno propio conserva el tanto de envido si se puede cantar',()=>{
+  const m=table(),h=C.currentHand(m);
+  act(m,'play',h.cards[0][0].id);
+  const v=M.view(m,1);
+  assert.equal(v.extraMazo,true);
+  assert.equal(M.hint('mazo',v),'El rival suma 2 puntos, uno de truco y otro de envido.');
+  act(m,'mazo');assert.deepEqual(m.scores,[2,0]);
+});
+test('en el pica pica solo cuenta quién puede cantar dentro del duelo',()=>{
+  const m=table({players:6});
+  m.scores=[15,15];C.startDeal(m);
+  assert.equal(m.deal.kind,'pica');
+  for(let i=0;i<3;i++){
+    const h=C.currentHand(m),s=h.mano;
+    act(m,'play',h.cards[s][0].id);act(m,'truco');
+    assert.equal(M.hint('mazo',M.view(m,s)),'El rival suma 1 punto.');
+    act(m,'mazo');
+    assert.equal(h.pts[1-s%2],1);
+    if(i<2)assert.equal(C.nextStep(m),'duel');
+  }
+});
+test('un compañero activo puede seguir jugando al irse otro al mazo',()=>{
+  const m=table({players:4}),v=M.view(m,0);
+  assert.equal(M.hint('mazo',v),'Tu equipo sigue jugando.');
+  act(m,'mazo');assert.deepEqual(m.scores,[0,0]);
+});
+test('la ayuda respeta la meta y no revela la flor del rival',()=>{
+  for(const rival of ['4e 5e 6e','4e 5c 6e']){
+    const m=table({flor:true,target:15},['1e 2c 7b',rival]);
+    assert.equal(M.hint('mazo',M.view(m,0)),'El rival suma 2 puntos si nadie tiene flor.');
+    m.scores=[0,14];
+    assert.equal(M.hint('mazo',M.view(m,0)),'El rival suma 1 punto.');
+    act(m,'mazo');assert.deepEqual(m.scores,[0,15]);
+  }
+});
+test('una subida rechazada paga solo el nivel anterior',()=>{
+  for(const level of [2,3])for(const t of ['mazo','noquiero']){
+    const m=table();
+    for(const bid of C.TRUCO_CALL.slice(0,level))act(m,bid);
+    const v=M.view(m,C.actorOf(m));
+    assert.equal(M.hint(t,v),'El rival suma '+level+' puntos.');
+    act(m,t);assert.equal(Math.max(...m.scores),level);
+  }
 });
 test('flor cruzada, contraflor y resto',()=>{
   const m=table({flor:true},['5b 6b 7b','10e 11e 12e']);
@@ -108,6 +174,12 @@ test('las siete voces tienen cantos, tantos y archivos reproducibles',()=>{
     }
   }
 });
+test('Ramón responde quiero con las tomas cortas en la partida y en el selector',()=>{
+  const clips=TOMAS_NUEVAS.ramon.quiero;
+  assert(clips.length>=2);
+  assert(clips.every(c=>!['ramonB-02.mp3','ramonB-30.mp3'].includes(path.basename(c.src))));
+  assert(clips.every(c=>c.t.includes(' ')||c.d<1));
+});
 function room(players,cup=false){
   const {api}=createRooms();
   const sessions=[];
@@ -122,6 +194,17 @@ function room(players,cup=false){
   call(0,'start');
   return call;
 }
+test('en sala, ambos jugadores ven el mismo punto tras tirar, recibir truco y retirarse',()=>{
+  for(const t of ['mazo','noquiero']){
+    const call=room(2),s=call(0).game.actor;
+    const play=(i,action)=>call(i,'act',{version:call(i).version,action});
+    play(s,{t:'play',c:call(s).game.hands[s][0]});
+    play(1-s,{t:'truco'});
+    assert.equal(M.hint(t,call(s).game),'El rival suma 1 punto.');
+    play(s,{t});
+    for(const seat of [s,1-s,2])assert.deepEqual(call(seat).game.scores,s===0?[0,1]:[1,0]);
+  }
+});
 for(const n of [2,4,6])test('sala de '+n+' con espectador, reconexión y turnos',()=>{
   const call=room(n),r=call(n);
   assert.deepEqual(r.game.hands,{});assert.deepEqual(r.game.signals,{});
