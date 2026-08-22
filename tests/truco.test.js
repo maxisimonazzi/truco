@@ -237,10 +237,17 @@ test('una copa completa juega dos semifinales y una final',()=>{
   const ranks=call(0,'ranking').rows;
   assert.equal(ranks.length,4);assert.equal(ranks[0].cups,1);
 });
-test('el catálogo ofrece tres mazos',()=>{
+test('el catálogo ofrece cuatro mazos',()=>{
   const catalog=TRUCO_MAZOS.mazos;
-  assert.deepEqual(catalog.filter(d=>!d.prueba).map(d=>d.id),['clasicas','victoria','modernas']);
+  assert.deepEqual(catalog.filter(d=>!d.prueba).map(d=>d.id),['clasicas','victoria','modernas','argentino']);
   assert.deepEqual(catalog.filter(d=>d.prueba).map(d=>d.id),[]);
+});
+test('el visor argentino identifica cada carta y conserva la distribución del boceto',()=>{
+  const {motivos}=TRUCO_MAZOS.mazos.find(d=>d.id==='argentino');
+  assert.deepEqual(Object.keys(motivos).sort(),C.DECK.map(c=>c.id).sort());
+  for(const [id,name] of Object.entries({'1e':'El ancho','1c':'Fernet con cola','10c':'Lionel Messi','10e':'Diego Maradona','11b':'Dibu Martínez','12o':'Ricardo Fort'})){
+    assert.equal(motivos[id],name);
+  }
 });
 test('cada edición ilustrada activa contiene las 40 cartas del motor en 480 × 720',()=>{
   const catalog=TRUCO_MAZOS.mazos;
