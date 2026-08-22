@@ -237,6 +237,30 @@ test('una copa completa juega dos semifinales y una final',()=>{
   const ranks=call(0,'ranking').rows;
   assert.equal(ranks.length,4);assert.equal(ranks[0].cups,1);
 });
+test('el catálogo ofrece tres mazos',()=>{
+  const catalog=TRUCO_MAZOS.mazos;
+  assert.deepEqual(catalog.filter(d=>!d.prueba).map(d=>d.id),['clasicas','victoria','modernas']);
+  assert.deepEqual(catalog.filter(d=>d.prueba).map(d=>d.id),[]);
+});
+test('cada edición ilustrada activa contiene las 40 cartas del motor en 480 × 720',()=>{
+  const catalog=TRUCO_MAZOS.mazos;
+  assert.equal(new Set(catalog.map(d=>d.id)).size,catalog.length);
+  for(const d of catalog){
+    assert.equal(d.ext,'.webp',d.id);
+    assert.deepEqual(Object.keys(banco).filter(f=>f.startsWith(d.dir)).sort(),C.DECK.map(c=>d.dir+c.id+d.ext).sort());
+    const files=[];
+    for(const {id} of C.DECK){
+      const filename=d.dir+id+d.ext,data=recurso(filename);
+      assert.equal(data.toString('ascii',0,4),'RIFF',filename);
+      assert.equal(data.readUInt32LE(4)+8,data.length,filename);
+      assert.equal(data.toString('ascii',8,16),'WEBPVP8 ',filename);
+      assert.equal(data.readUInt16LE(26)&0x3fff,480,filename);
+      assert.equal(data.readUInt16LE(28)&0x3fff,720,filename);
+      assert.ok(!files.some(f=>f.equals(data)),filename+' repetida');
+      files.push(data);
+    }
+  }
+});
 test('el servidor entrega el juego y no publica las tomas de trabajo',async t=>{
   const server=createServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
