@@ -55,7 +55,9 @@ function save(){
   write('bodegon.pausa',match.over?null:{match,cast:st.cast,opts:st.opts,rev,recorded});
 }
 function person(s){
-  return G.players[st.cast[s]];
+  const p=G.players[st.cast[s]];
+  if(p?.id!=='vos')return p;
+  return G.playerVoice(pref.miVoz);
 }
 async function wait(ms,id){
   let left=Math.round(ms*(pref.rapido?.47:1)*(st.opts?.pace??1));
@@ -148,10 +150,14 @@ function start(o,loaded=null,watch=false){
   if(!loaded)C.startDeal(match);
   S.configure(pref,true,opts.stage??null);loop(run);
 }
-function request(opts){
-  if(!UI.session())return start(opts);
+function request(opts,restart=false){
+  if(!restart&&!UI.session())return start(opts);
   pending=opts;
-  panel('replace','¿Empezar otra partida?',`<p>Se reemplazará la partida guardada.</p>${row(button('close','Cancelar'),button('replace','Empezar otra','primary'))}`);
+  const title=restart?'¿Reiniciar partida?':'¿Empezar otra partida?';
+  const message=restart?'El marcador vuelve a cero y se reparte de nuevo con los mismos jugadores y reglas. Se pierde la partida actual.':
+    'Se reemplazará la partida guardada. Tus estadísticas y los trofeos se conservan.';
+  panel('replace',title,`<p>${message}</p>${row(button(restart?'menu':'close','Cancelar'),
+    button('replace',restart?'Reiniciar':'Empezar otra','primary'))}`);
 }
 function act(t,c){
   if(!v||modal.open||st.busy)return;
@@ -251,6 +257,12 @@ function receive(r,old){
   else if(v.log.length>prev.log.length){
     const events=v.log.slice(prev.log.length);
     const e=events.find(e=>e.k==='play'||e.k==='say');
+    // En red, solo los cantos propios ya confirmados. El audio no se transmite.
+    if(v.seat>=0){
+      const p=G.playerVoice(pref.miVoz);
+      const clips=events.filter(x=>x.k==='say'&&x.seat===v.seat).flatMap(x=>S.line(p,x,v).clips);
+      if(clips.length)S.speak(clips,p);
+    }
     if(e?.k==='play'){st.play=e.card;S.sfx('tirar')}
     if(e?.k==='say')toast(st.names[e.seat]+' · '+e.text);
     if(v.end)S.sfx('fosforo');
@@ -263,21 +275,32 @@ async function dispatch(action){
   switch(cmd){
     case 'home':return home();
     case 'quick':return request(defaults);
+    case 'restart':
+      if(match&&!room&&!st.watch&&!match.over)return request({...st.opts,rival:st.cast[1]},true);
+      return;
     case 'replace':return start(pending);
     case 'resume':{const o=UI.session();if(o)start(o.opts,o);return}
     case 'mute':pref.silencio=!pref.silencio;UI.savePrefs();return v?draw():UI.home();
     case 'settings':return panel(cmd,'Opciones',UI.settings(),v?'menu':'');
     case 'collection':return panel(cmd,'Colección',UI.collection(),from);
-    case 'audition':return panel(cmd,'Voces del bodegón',`<p>Elegí un canto y tocá el nombre de un rival. Probá varias veces para escuchar otras interpretaciones.</p>
+    case 'album':
+      $('#naipes').innerHTML=UI.album();
+      $('#album').showModal();$('#album').scrollTop=0;return;
+    case 'cerrarAlbum':return $('#album').close();
+    case 'ampliar':return UI.showCard(i);
+    case 'cerrarCarta':return $('#ampliacion').close();
+    case 'anteriorCarta':return UI.showCard(+$('#ampliacion').dataset.index-1);
+    case 'siguienteCarta':return UI.showCard(+$('#ampliacion').dataset.index+1);
+    case 'audition':return panel(cmd,'Voces del bodegón',`<p>Elegí un canto y tocá «Vos» o el nombre de un rival. Probá varias veces para escuchar otras interpretaciones.</p>
     ${UI.select('prueba','Qué querés escuchar',[['truco','Truco'],['retruco','Quiero retruco'],['vale4','Quiero vale cuatro'],['quiero','Quiero'],['noquiero','No quiero'],
       ['envido','Envido'],['real','Real envido'],['falta','Falta envido'],['primero','El envido está primero'],['buenas','Son buenas'],
       ['flor','Flor'],['contraflor','Contraflor'],['resto','Contraflor al resto'],['achico','Con flor me achico'],['mazo','Me voy al mazo'],
       ['q_buena','Buena jugada'],['q_ganar','Festejo']],'truco')}<div class="route">
-      ${G.all.filter(p=>p.id!=='vos').map(p=>{
-        const portrait=G.avatar(p.id);
+      ${Object.values(G.voices).map(p=>{
+        const portrait=G.playerVoices.includes(p)?`<span class="portrait playerVoice">${UI.sun}</span>`:G.avatar(p.id);
         return button('sample:'+p.id,portrait+`<span><b>${p.name}</b><small>${p.nick}</small></span>`+icon('volume'));
       }).join('')}</div>`,'settings');
-    case 'sample':if(!S.sample(G.players[arg],$('[name=prueba]')?.value||'truco'))toast('Revisá el volumen, las voces y el modo de diálogo.');
+    case 'sample':if(!S.sample(arg==='propia'?G.playerVoice(pref.miVoz):G.voices[arg],$('[name=prueba]')?.value||'truco'))toast('Revisá el volumen, las voces y el modo de diálogo.');
       else{
         const avatar=$('[data-do="sample:'+arg+'"] .portrait');
         if(avatar){
@@ -315,6 +338,7 @@ async function dispatch(action){
     case 'menu':return panel(cmd,room?'Partida en curso':'Pausa',`<div class="stack">
       ${button('close','Volver a jugar','primary')}${button('settings',icon('tune',18)+'Opciones')}
       ${button('rules','Reglamento')}${button('history','Historial de la mano')}
+      ${match&&!room&&!st.watch&&!match.over?button('restart','Reiniciar partida'):''}
       ${room?button('exit','Salir de la sala'):button('home',v.over||st.watch?'Menú principal':'Guardar y salir')}</div>`);
     case 'next':return next();
     case 'back':return backTo?dispatch(backTo):close();
@@ -372,6 +396,9 @@ modal.addEventListener('click',e=>{
 document.addEventListener('visibilitychange',pause);
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if($('#ampliacion')?.open&&e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();dispatch(e.key==='ArrowLeft'?'anteriorCarta':'siguienteCarta');return;
+  }
   if(modal.open){if(e.key==='Enter'&&e.target.id==='msg')dispatch('send');return}
   if(!v)return;
   if(e.key==='Escape'){e.preventDefault();if(!B.dismissHint())dispatch('menu')}

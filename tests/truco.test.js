@@ -3,7 +3,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const banco=require('../herramientas/publicar.cjs').leerBanco();
+const {compilar,leerBanco,inventario}=require('../herramientas/publicar.cjs');
+const banco=leerBanco();
 const recurso=ruta=>Buffer.from(banco[ruta][1],'base64');
 const C=require('../src/motor'),M=require('../src/mesa');
 const {createRooms,createServer}=require('../servidor');
@@ -155,24 +156,78 @@ test('actuación correcta para una subida directa y una diferida',()=>{
   act(b,'retruco');assert.equal(C.currentHand(b).log.at(-1).text,'¡Retruco!');
   assert.equal(Sonido.valid({t:'Envido, envido.'},'envido',{}),false);
 });
-test('las siete voces tienen cantos, tantos y archivos reproducibles',()=>{
+test('las ocho voces tienen cantos, tantos y archivos reproducibles',()=>{
   Sonido.configure({voces:true,charla:'mesa'},false);
   const v={scores:[0,0],target:15};
-  assert.equal(Object.keys(TOMAS_NUEVAS).length,7);
+  assert.equal(Object.keys(TOMAS_NUEVAS).length,8);
   for(const [id,clips] of Object.entries(TOMAS_NUEVAS)){
     for(const key of [...Object.keys(M.names),'buenas','conflorquiero','conflornoquiero','primero']){
       assert(clips[key]?.length,id+' '+key);
     }
     for(const a of Object.values(clips))for(const c of a)assert(recurso(c.src).length>800);
     for(const key of ['vale4','retruco'])for(const subida of [true,false]){
-      const sel=Sonido.line(Gente.players[id],{key,subida},v);
+      const sel=Sonido.line(Gente.voices[id],{key,subida},v);
       assert.equal(/\bquiero\b/i.test(sel.text),subida,id+key);
       assert(sel.clips[0].src);
     }
     for(const n of [0,1,2,3,4,5,6,7,...Array.from({length:19},(_,i)=>i+20)]){
-      assert(Sonido.line(Gente.players[id],{key:'decl',n},v).clips[0]?.src,id+n);
+      assert(Sonido.line(Gente.voices[id],{key:'decl',n},v).clips[0]?.src,id+n);
     }
   }
+});
+for(const voice of Gente.playerVoices)test('la voz '+voice.nick.toLowerCase()+' cubre los cantos, subidas y declaraciones',()=>{
+  const p=Gente.playerVoice(voice.id),v={scores:[0,0],target:30};
+  assert.equal(p,voice);
+  assert.equal(Gente.voices[voice.id],p);
+  assert.deepEqual(Object.keys(TOMAS_NUEVAS[p.id]).sort(),Object.keys(TOMAS_NUEVAS.vos).sort());
+  for(const [key,clips] of Object.entries(TOMAS_NUEVAS[p.id])){
+    assert.deepEqual(clips.map(c=>c.t),TOMAS_NUEVAS.vos[key].map(c=>c.t));
+    for(const c of clips)assert(c.src.startsWith('assets/audio/mesa/'+p.id),key);
+  }
+  Sonido.configure({voces:true,charla:'cantos'},false);
+  const lines=[
+    ...Object.entries(M.names).map(([key,text])=>({key,text})),
+    {key:'retruco',subida:true},{key:'vale4',subida:true},{key:'conflorquiero'},
+    {key:'noquiero',text:'Con flor no quiero'},{key:'buenas'},
+    {key:'envido',text:'El envido está primero: envido',count:2},
+    {key:'decl',n:33,tipo:'mejores',count:2},{key:'decl',n:38,flor:true}
+  ];
+  for(const e of lines){
+    const {clips}=Sonido.line(p,e,v);
+    assert.equal(clips.length,e.count||1,e.key);
+    assert(clips.every(c=>c.src.startsWith('assets/audio/mesa/'+p.id)&&c.d>0&&c.d<1.6));
+  }
+  for(const key of ['truco','quiero','envido','noquiero']){
+    const draw=()=>Sonido.line(p,{key,text:M.names[key]},v).clips[0].src;
+    assert.notEqual(draw(),draw(),key);
+  }
+  assert.equal(Sonido.line(Gente.playerVoice('sin'),{key:'truco'},v).clips.length,0);
+  for(const mute of [{voces:false},{silencio:true},{charla:'ninguna'}]){
+    Sonido.configure({voces:true,charla:'mesa',...mute},false);
+    assert.equal(Sonido.line(p,{key:'truco'},v).clips.length,0);
+  }
+});
+test('dos cantos seguidos esperan el final del audio y al salir se cancela la cola',async()=>{
+  const played=[];
+  class Audio {
+    constructor(src){this.src=src}
+    play(){played.push(this);return Promise.resolve()}
+    pause(){}
+  }
+  const ctx={Audio,setInterval,clearInterval,TOMAS_NUEVAS,recurso:ruta=>ruta};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../src/sonido.js'),'utf8'),ctx);
+  const sound=ctx.Sonido,p=Gente.players.vos;
+  sound.configure({voces:true,volVoces:1,charla:'mesa'},true);
+  const call=key=>sound.speak([TOMAS_NUEVAS.vos[key][0]],p);
+  const first=call('quiero'),second=call('n_33'),third=call('mejores');
+  await Promise.resolve();
+  assert.deepEqual(played.map(a=>a.src),[TOMAS_NUEVAS.vos.quiero[0].src]);
+  played[0].onended();
+  await first;
+  assert.equal(played[1].src,TOMAS_NUEVAS.vos.n_33[0].src);
+  sound.cancel();
+  await Promise.all([second,third]);
+  assert.equal(played.length,2);
 });
 test('Ramón responde quiero con las tomas cortas en la partida y en el selector',()=>{
   const clips=TOMAS_NUEVAS.ramon.quiero;
@@ -237,10 +292,82 @@ test('una copa completa juega dos semifinales y una final',()=>{
   const ranks=call(0,'ranking').rows;
   assert.equal(ranks.length,4);assert.equal(ranks[0].cups,1);
 });
-test('el catálogo ofrece cuatro mazos',()=>{
-  const catalog=TRUCO_MAZOS.mazos;
-  assert.deepEqual(catalog.filter(d=>!d.prueba).map(d=>d.id),['clasicas','victoria','modernas','argentino']);
-  assert.deepEqual(catalog.filter(d=>d.prueba).map(d=>d.id),[]);
+test('el catálogo incluye las cuatro barajas del juego y admite otras con identificadores propios',()=>{
+  const ids=TRUCO_MAZOS.mazos.map(d=>d.id);
+  for(const id of ['clasicas','victoria','modernas','argentino'])assert(ids.includes(id),id);
+  assert(ids.every(id=>/^[a-z0-9_-]+$/.test(id)));
+});
+function preview(settings={},saved=null,red={here:false}){
+  const data={'truco.ajustes.v1':settings,'bodegon.pausa':saved},nodes={};
+  const ctx={TrucoCore:C,Gente,Club,CardArt,TRUCO_MAZOS,TRUCO_DORSOS,TRUCO_SONIDOS,Sonido,Red:red,recurso:ruta=>ruta,
+    document:{addEventListener(){},querySelector(q){return nodes[q]??={}},body:{classList:{toggle(){}}}},
+    localStorage:{getItem:k=>JSON.stringify(data[k]??null),setItem(k,value){data[k]=JSON.parse(value)}}};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../src/interfaz.js'),'utf8'),ctx);
+  return {ui:ctx.UI,nodes,data};
+}
+test('solo el cliente servido por Node ofrece jugar con amigos',()=>{
+  const js=fs.readFileSync(path.join(__dirname,'../src/red.js'),'utf8');
+  for(const [protocol,servidor,visible] of [
+    ['file:',false,false],['file:',true,false],['https:',false,false],
+    ['http:',false,false],['http:',true,true],['https:',true,true]
+  ]){
+    const ctx={location:{protocol},document:{documentElement:{hasAttribute:key=>key==='data-servidor'&&servidor}}};
+    require('node:vm').runInNewContext(js,ctx);
+    assert.equal(ctx.Red.here,visible);
+    const {ui,nodes}=preview({},null,ctx.Red);
+    ui.home();
+    assert.equal(nodes['#app'].innerHTML.includes('data-do="friends"'),visible);
+    assert(nodes['#app'].innerHTML.includes('Jugar ahora'));
+  }
+});
+test('Opciones y Colección muestran la mesa completa y migran mazos anteriores',()=>{
+  for(const mazo of ['clasica','moderno','argentino','victoria','modernas','dorada']){
+    const {ui}=preview({mazo,miVoz:'ninguna'});
+    const expected=['clasica','moderno','dorada'].includes(mazo)?'clasicas':mazo;
+    ui.book.stage=8;
+    assert.equal(ui.pref.mazo,expected);
+    assert.equal(ui.pref.miVoz,'vos');
+    for(const html of [ui.settings(),ui.collection()]){
+      const selectors=[...html.matchAll(/<select name="mazo">([\s\S]*?)<\/select>/g)];
+      assert.equal(selectors.length,3);
+      for(const [,body] of selectors){
+        assert.deepEqual([...body.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),TRUCO_MAZOS.mazos.map(d=>d.id));
+        assert.ok(body.includes('value="'+expected+'" selected'));
+      }
+      const start=html.split('id="muestraMazo"')[0];
+      for(const k of ['mazo','dorso','felt'])assert.ok(start.includes('name="'+k+'"'));
+      assert.match(start,/tablePreview yerba/);
+    }
+    assert.doesNotMatch(ui.options(M.options()),/name="mazo"|data-do="collection"/);
+  }
+});
+test('Tu voz guarda la selección, permite escucharla y conserva las preferencias anteriores',()=>{
+  const {ui,nodes,data}=preview();
+  assert.equal(ui.pref.miVoz,'vos');
+  for(const [choice,person] of [...Gente.playerVoices.map(p=>[p.id,p]),['varon',Gente.players.beto],['mujer',Gente.players.marta],['sin',null]]){
+    ui.updatePref({name:'miVoz',value:choice});
+    const restored=preview(data['truco.ajustes.v1']).ui;
+    assert.equal(Gente.playerVoice(restored.pref.miVoz),person);
+    assert.equal(nodes['#probarVoz'].disabled,!person);
+    const html=restored.settings();
+    const list=html.match(/<select name="miVoz">([\s\S]*?)<\/select>/)[1];
+    assert(list.includes('value="'+choice+'" selected'));
+    assert.match(html,/aria-label="Escuchar tu voz"/);
+    if(person)assert(list.includes('>'+ (person.id===choice?person.nick:person.name)+'</option>'));
+  }
+});
+test('la vista previa actualiza paño y dorso al instante sin modificar el guardado',()=>{
+  const saved={match:{scores:[3,2],handNo:2,target:15}};
+  const {ui,nodes,data}=preview({},saved);
+  ui.home();
+  assert.match(nodes['#app'].innerHTML,/Continuar partida[\s\S]*Nueva partida/);
+  for(const [name,value] of [['felt','noche'],['dorso','sol-de-mayo'],['miVoz','sin']])ui.updatePref({name,value});
+  assert.match(nodes['.tablePreview'].className,/noche/);
+  assert.match(nodes['#muestraMazo .card:last-child'].innerHTML,/sol-de-mayo\.svg/);
+  const reloaded=preview(data['truco.ajustes.v1']).ui;
+  assert.equal(reloaded.pref.miVoz,'sin');
+  assert.match(reloaded.settings(),/tablePreview noche/);
+  assert.deepEqual(data['bodegon.pausa'],saved);
 });
 test('el visor argentino identifica cada carta y conserva la distribución del boceto',()=>{
   const {motivos}=TRUCO_MAZOS.mazos.find(d=>d.id==='argentino');
@@ -260,9 +387,19 @@ test('cada edición ilustrada activa contiene las 40 cartas del motor en 480 × 
       const filename=d.dir+id+d.ext,data=recurso(filename);
       assert.equal(data.toString('ascii',0,4),'RIFF',filename);
       assert.equal(data.readUInt32LE(4)+8,data.length,filename);
-      assert.equal(data.toString('ascii',8,16),'WEBPVP8 ',filename);
-      assert.equal(data.readUInt16LE(26)&0x3fff,480,filename);
-      assert.equal(data.readUInt16LE(28)&0x3fff,720,filename);
+      assert.equal(data.toString('ascii',8,12),'WEBP',filename);
+      const tipo=data.toString('ascii',12,16);
+      let medidas;
+      if(tipo==='VP8L'){
+        const bits=data.readUInt32LE(21);
+        medidas=[(bits&0x3fff)+1,((bits>>>14)&0x3fff)+1];
+      }else if(tipo==='VP8X'){
+        medidas=[data.readUIntLE(24,3)+1,data.readUIntLE(27,3)+1];
+      }else{
+        assert.equal(tipo,'VP8 ',filename);
+        medidas=[data.readUInt16LE(26)&0x3fff,data.readUInt16LE(28)&0x3fff];
+      }
+      assert.deepEqual(medidas,[480,720],filename);
       assert.ok(!files.some(f=>f.equals(data)),filename+' repetida');
       files.push(data);
     }
@@ -283,7 +420,7 @@ test('el servidor entrega el juego y no publica las tomas de trabajo',async t=>{
   assert.equal((await get('/servidor/index.js')).status,404);
   assert.equal((await get('/assets/audio/mesa/vos-01.mp3')).status,404);
   assert.equal((await get('/assets/mazos/argentino/11b.webp?v=5')).status,404);
-  assert.equal((await get('/assets/mazos/clasicas/2b.webp')).status,404);
+  assert.equal((await get('/assets/mazos/victoria/2b.webp')).status,404);
 });
 test('simulación determinista de reglas y turnos',()=>{
   const report=C.simulate(250,{seed:727,random:1});
@@ -346,5 +483,20 @@ test('la sala mantiene el Elo total y una recarga deshabilita el micrófono',()=
 });
 test('manifiestos de ambiente y efectos completos',()=>{
   const files=[...TRUCO_SONIDOS.ambiente.map(a=>a.f),...Object.values(TRUCO_SONIDOS.sfx).flat()];
-  for(const f of files)assert(fs.statSync(path.join(__dirname,'..',TRUCO_SONIDOS.base,f)).size>500,f);
+  for(const f of files)assert(recurso(TRUCO_SONIDOS.base+f).length>500,f);
+});
+test('el HTML portátil incluye solo el banco de juego, el cliente estático y las dos licencias',()=>{
+  assert.deepEqual(Object.keys(banco).sort(),inventario());
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  assert(html.includes('<html lang="es-AR">'));
+  assert(html===compilar(),'El HTML no coincide con los fuentes. Ejecutá npm run build.');
+  assert(!/<script\s+src=|<link rel="stylesheet"|url\(\.\.\//.test(html));
+  for(const licencia of ['LICENSE','LICENCIA-ARTE.md']){
+    assert(html.includes(fs.readFileSync(path.join(__dirname,'..',licencia),'utf8').replace(/\r\n/g,'\n')));
+  }
+  for(const [ruta,[tipo]] of Object.entries(banco)){
+    const bytes=recurso(ruta);
+    assert(bytes.length>0,ruta);
+    if(tipo==='audio/mpeg')assert(bytes.toString('ascii',0,3)==='ID3'||(bytes.readUInt16BE(0)&0xffe0)===0xffe0,ruta);
+  }
 });

@@ -11,11 +11,23 @@ const params=[
   ['tito','Tito','El calentón','Sale a los gritos y casi siempre redobla.','mateo','efusivo',1.08,1.6,.14,.06,.51],
   ['marta','Marta','La calculadora','Lee tus apuestas y cuida cada tanto del final.','elena','tranquilo',1.05,.64,-.015,.38,.81],
   ['lucho','Lucho','El tucumano','No se apura. Te busca la vuelta hasta la última carta.','tomas','picaro',1.025,1.7,.06,.53,.90],
-  ['vos','Vos','Tu lugar','',null,'tranquilo',1,1,0,0,0]
+  ['vos','Vos','Masculina','','vos','picaro',1,1,0,0,0]
 ];
 const all=params.map(([id,name,nick,bio,voz,mood,rate,bluff,risk,wait,pace],index)=>
   ({id,name,nick,bio,voz,mood,rate,pace,index,ai:{bluff,risk,wait,agg:1+risk*2}}));
 const players=Object.fromEntries(all.map(p=>[p.id,p]));
+// Las voces de «Vos» comparten un único asiento y no participan del sorteo de rivales.
+const playerVoices=[players.vos];
+if(root.TOMAS_NUEVAS?.jugadora){
+  playerVoices.push({...players.vos,id:'jugadora',voz:'jugadora',nick:'Femenina'});
+}
+const voices=Object.fromEntries([...playerVoices,...all.filter(p=>p.id!=='vos')].map(p=>[p.id,p]));
+function playerVoice(choice){
+  if(choice==='sin'||choice==='ninguna')return null;
+  if(choice==='varon')return players.beto;
+  if(choice==='mujer')return players.marta;
+  return playerVoices.find(p=>p.id===choice)||players.vos;
+}
 function avatar(id,pose='',extra=''){
   const p=players[id]||players.vos;
   return `<span class="portrait ${pose} ${extra}" style="--px:${p.index%3*50}%;--py:${Math.floor(p.index/3)*50}%" aria-hidden="true"></span>`;
@@ -53,5 +65,5 @@ function think(p,v){
   const close=Math.max(...v.scores)>=v.target-3;
   return (v.top?240:150)+p.pace*(Math.random()*360+(close?360:70));
 }
-root.Gente={players,all,avatar,cast,codes,sign,gesture,think};
+root.Gente={players,all,voices,playerVoices,playerVoice,avatar,cast,codes,sign,gesture,think};
 })(globalThis);

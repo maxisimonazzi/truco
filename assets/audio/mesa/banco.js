@@ -3834,5 +3834,447 @@ window.TOMAS_NUEVAS = {
     "d": 1.03
    }
   ]
+ },
+ "vos": {
+  "truco": [
+   {
+    "src": "assets/audio/mesa/vos-01.mp3",
+    "t": "Truco.",
+    "mood": "tranquilo",
+    "d": 0.61
+   },
+   {
+    "src": "assets/audio/mesa/vos-11.mp3",
+    "t": "¡Truco!",
+    "mood": "efusivo",
+    "d": 0.56
+   },
+   {
+    "src": "assets/audio/mesa/vos-29.mp3",
+    "t": "A ver... truco.",
+    "mood": "picaro",
+    "d": 1.185
+   }
+  ],
+  "quiero": [
+   {
+    "src": "assets/audio/mesa/vos-02.mp3",
+    "t": "Quiero.",
+    "mood": "tranquilo",
+    "d": 0.565
+   },
+   {
+    "src": "assets/audio/mesa/vos-12.mp3",
+    "t": "Dale, quiero.",
+    "mood": "picaro",
+    "d": 0.86
+   },
+   {
+    "src": "assets/audio/mesa/vos-30.mp3",
+    "t": "¡Quiero!",
+    "mood": "efusivo",
+    "d": 0.52
+   }
+  ],
+  "retruco": [
+   {
+    "src": "assets/audio/mesa/vos-03.mp3",
+    "t": "¡Quiero retruco!",
+    "mood": "efusivo",
+    "d": 0.945
+   },
+   {
+    "src": "assets/audio/mesa/vos-22.mp3",
+    "t": "¡Retruco!",
+    "mood": "picaro",
+    "d": 0.815
+   }
+  ],
+  "vale4": [
+   {
+    "src": "assets/audio/mesa/vos-04.mp3",
+    "t": "¡Quiero vale cuatro!",
+    "mood": "efusivo",
+    "d": 1.095
+   },
+   {
+    "src": "assets/audio/mesa/vos-23.mp3",
+    "t": "¡Vale cuatro!",
+    "mood": "efusivo",
+    "d": 0.805
+   }
+  ],
+  "noquiero": [
+   {
+    "src": "assets/audio/mesa/vos-05.mp3",
+    "t": "No quiero.",
+    "mood": "tranquilo",
+    "d": 0.72
+   },
+   {
+    "src": "assets/audio/mesa/vos-13.mp3",
+    "t": "Y... no quiero.",
+    "mood": "picaro",
+    "d": 1.07
+   }
+  ],
+  "envido": [
+   {
+    "src": "assets/audio/mesa/vos-06.mp3",
+    "t": "Envido.",
+    "mood": "tranquilo",
+    "d": 0.685
+   },
+   {
+    "src": "assets/audio/mesa/vos-14.mp3",
+    "t": "¡Envido!",
+    "mood": "efusivo",
+    "d": 0.645
+   }
+  ],
+  "real": [
+   {
+    "src": "assets/audio/mesa/vos-07.mp3",
+    "t": "¡Real envido!",
+    "mood": "picaro",
+    "d": 0.91
+   }
+  ],
+  "falta": [
+   {
+    "src": "assets/audio/mesa/vos-08.mp3",
+    "t": "¡Falta envido!",
+    "mood": "efusivo",
+    "d": 0.87
+   }
+  ],
+  "buenas": [
+   {
+    "src": "assets/audio/mesa/vos-09.mp3",
+    "t": "Son buenas.",
+    "mood": "tranquilo",
+    "d": 0.815
+   }
+  ],
+  "mazo": [
+   {
+    "src": "assets/audio/mesa/vos-10.mp3",
+    "t": "Me voy al mazo.",
+    "mood": "tranquilo",
+    "d": 0.925
+   }
+  ],
+  "primero": [
+   {
+    "src": "assets/audio/mesa/vos-15.mp3",
+    "t": "El envido está primero.",
+    "mood": "picaro",
+    "d": 1.21
+   }
+  ],
+  "flor": [
+   {
+    "src": "assets/audio/mesa/vos-16.mp3",
+    "t": "¡Flor!",
+    "mood": "efusivo",
+    "d": 0.49
+   }
+  ],
+  "contraflor": [
+   {
+    "src": "assets/audio/mesa/vos-17.mp3",
+    "t": "¡Contraflor!",
+    "mood": "efusivo",
+    "d": 0.855
+   }
+  ],
+  "resto": [
+   {
+    "src": "assets/audio/mesa/vos-18.mp3",
+    "t": "¡Contraflor al resto!",
+    "mood": "efusivo",
+    "d": 1.205
+   }
+  ],
+  "achico": [
+   {
+    "src": "assets/audio/mesa/vos-19.mp3",
+    "t": "Con flor me achico.",
+    "mood": "tranquilo",
+    "d": 1.035
+   }
+  ],
+  "conflorquiero": [
+   {
+    "src": "assets/audio/mesa/vos-20.mp3",
+    "t": "Con flor quiero.",
+    "mood": "tranquilo",
+    "d": 0.96
+   }
+  ],
+  "conflornoquiero": [
+   {
+    "src": "assets/audio/mesa/vos-21.mp3",
+    "t": "Con flor no quiero.",
+    "mood": "tranquilo",
+    "d": 1.095
+   }
+  ],
+  "q_mentira": [
+   {
+    "src": "assets/audio/mesa/vos-24.mp3",
+    "t": "¡Te la creíste!",
+    "mood": "picaro",
+    "d": 1.01
+   }
+  ],
+  "q_buena": [
+   {
+    "src": "assets/audio/mesa/vos-25.mp3",
+    "t": "Bien jugado, che.",
+    "mood": "tranquilo",
+    "d": 1.0
+   }
+  ],
+  "q_perder": [
+   {
+    "src": "assets/audio/mesa/vos-26.mp3",
+    "t": "Me ganaste. Revancha.",
+    "mood": "nervioso",
+    "d": 1.355
+   }
+  ],
+  "q_ganar": [
+   {
+    "src": "assets/audio/mesa/vos-27.mp3",
+    "t": "¡Vamos todavía!",
+    "mood": "efusivo",
+    "d": 1.065
+   }
+  ],
+  "n_0": [
+   {
+    "src": "assets/audio/mesa/vosN-01.mp3",
+    "t": "Cero.",
+    "mood": "tranquilo",
+    "d": 0.63
+   }
+  ],
+  "n_1": [
+   {
+    "src": "assets/audio/mesa/vosN-02.mp3",
+    "t": "Uno.",
+    "mood": "tranquilo",
+    "d": 0.56
+   }
+  ],
+  "n_2": [
+   {
+    "src": "assets/audio/mesa/vosN-03.mp3",
+    "t": "Dos.",
+    "mood": "tranquilo",
+    "d": 0.655
+   }
+  ],
+  "n_3": [
+   {
+    "src": "assets/audio/mesa/vosN-04.mp3",
+    "t": "Tres.",
+    "mood": "tranquilo",
+    "d": 0.61
+   }
+  ],
+  "n_4": [
+   {
+    "src": "assets/audio/mesa/vosN-05.mp3",
+    "t": "Cuatro.",
+    "mood": "tranquilo",
+    "d": 0.625
+   }
+  ],
+  "n_5": [
+   {
+    "src": "assets/audio/mesa/vosN-06.mp3",
+    "t": "Cinco.",
+    "mood": "tranquilo",
+    "d": 0.775
+   }
+  ],
+  "n_6": [
+   {
+    "src": "assets/audio/mesa/vosN-07.mp3",
+    "t": "Seis.",
+    "mood": "tranquilo",
+    "d": 0.68
+   }
+  ],
+  "n_7": [
+   {
+    "src": "assets/audio/mesa/vosN-08.mp3",
+    "t": "Siete.",
+    "mood": "tranquilo",
+    "d": 0.675
+   }
+  ],
+  "n_20": [
+   {
+    "src": "assets/audio/mesa/vosN-09.mp3",
+    "t": "Veinte.",
+    "mood": "tranquilo",
+    "d": 0.675
+   }
+  ],
+  "n_21": [
+   {
+    "src": "assets/audio/mesa/vosN-10.mp3",
+    "t": "Veintiuno.",
+    "mood": "tranquilo",
+    "d": 0.825
+   }
+  ],
+  "n_22": [
+   {
+    "src": "assets/audio/mesa/vosN-11.mp3",
+    "t": "Veintidós.",
+    "mood": "tranquilo",
+    "d": 0.935
+   }
+  ],
+  "n_23": [
+   {
+    "src": "assets/audio/mesa/vosN-12.mp3",
+    "t": "Veintitrés.",
+    "mood": "tranquilo",
+    "d": 0.91
+   }
+  ],
+  "n_24": [
+   {
+    "src": "assets/audio/mesa/vosN-13.mp3",
+    "t": "Veinticuatro.",
+    "mood": "tranquilo",
+    "d": 0.96
+   }
+  ],
+  "n_25": [
+   {
+    "src": "assets/audio/mesa/vosN-14.mp3",
+    "t": "Veinticinco.",
+    "mood": "tranquilo",
+    "d": 0.975
+   }
+  ],
+  "n_26": [
+   {
+    "src": "assets/audio/mesa/vosN-15.mp3",
+    "t": "Veintiséis.",
+    "mood": "tranquilo",
+    "d": 0.88
+   }
+  ],
+  "n_27": [
+   {
+    "src": "assets/audio/mesa/vosN-16.mp3",
+    "t": "Veintisiete.",
+    "mood": "tranquilo",
+    "d": 0.995
+   }
+  ],
+  "n_28": [
+   {
+    "src": "assets/audio/mesa/vosN-17.mp3",
+    "t": "Veintiocho.",
+    "mood": "tranquilo",
+    "d": 0.9
+   }
+  ],
+  "n_29": [
+   {
+    "src": "assets/audio/mesa/vosN-18.mp3",
+    "t": "Veintinueve.",
+    "mood": "tranquilo",
+    "d": 0.89
+   }
+  ],
+  "n_30": [
+   {
+    "src": "assets/audio/mesa/vosN-19.mp3",
+    "t": "Treinta.",
+    "mood": "tranquilo",
+    "d": 0.615
+   }
+  ],
+  "n_31": [
+   {
+    "src": "assets/audio/mesa/vosN-20.mp3",
+    "t": "Treinta y uno.",
+    "mood": "tranquilo",
+    "d": 0.88
+   }
+  ],
+  "n_32": [
+   {
+    "src": "assets/audio/mesa/vosN-21.mp3",
+    "t": "Treinta y dos.",
+    "mood": "tranquilo",
+    "d": 0.91
+   }
+  ],
+  "n_33": [
+   {
+    "src": "assets/audio/mesa/vosN-22.mp3",
+    "t": "Treinta y tres.",
+    "mood": "tranquilo",
+    "d": 0.955
+   }
+  ],
+  "n_34": [
+   {
+    "src": "assets/audio/mesa/vosN-23.mp3",
+    "t": "Treinta y cuatro.",
+    "mood": "tranquilo",
+    "d": 1.01
+   }
+  ],
+  "n_35": [
+   {
+    "src": "assets/audio/mesa/vosN-24.mp3",
+    "t": "Treinta y cinco.",
+    "mood": "tranquilo",
+    "d": 0.965
+   }
+  ],
+  "n_36": [
+   {
+    "src": "assets/audio/mesa/vosN-25.mp3",
+    "t": "Treinta y seis.",
+    "mood": "tranquilo",
+    "d": 0.935
+   }
+  ],
+  "n_37": [
+   {
+    "src": "assets/audio/mesa/vosN-26.mp3",
+    "t": "Treinta y siete.",
+    "mood": "tranquilo",
+    "d": 0.98
+   }
+  ],
+  "n_38": [
+   {
+    "src": "assets/audio/mesa/vosN-27.mp3",
+    "t": "Treinta y ocho.",
+    "mood": "tranquilo",
+    "d": 0.875
+   }
+  ],
+  "mejores": [
+   {
+    "src": "assets/audio/mesa/vosN-28.mp3",
+    "t": "Son mejores.",
+    "mood": "picaro",
+    "d": 0.92
+   }
+  ]
  }
 };

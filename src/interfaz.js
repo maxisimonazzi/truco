@@ -7,9 +7,11 @@ function write(k,value){
   catch{toast('No se pudo guardar en este navegador.');return false}
 }
 const esc=str=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pref=Object.assign({mazo:'clasicas',dorso:'filete',felt:'yerba',silencio:false,voces:true,volVoces:.92,
+const pref=Object.assign({mazo:'clasicas',dorso:'filete',felt:'yerba',silencio:false,voces:true,volVoces:.92,miVoz:'vos',
   efectos:true,volEfectos:.6,ambiente:'auto',volAmbiente:.18,musica:'ninguna',volMusica:.12,rapido:false,
   charla:'mesa',senas:'guiado',movimiento:true,ayuda:false},read('truco.ajustes.v1',{}));
+// «ninguna» era el valor automático de las partidas anteriores a la voz del jugador.
+if(pref.miVoz==='ninguna')pref.miVoz='vos';
 const book=Object.assign(K.empty(),read('bodegon.club',{}));
 const saveBook=()=>write('bodegon.club',book);
 const profile=()=>Object.assign({model0:C.newModel(),self1:{bluffs:0,wins:0},partidas:0,ganadas:0},read('truco.perfil.v1',{}));
@@ -83,6 +85,7 @@ function home(){
     <nav aria-label="Menú principal">
       ${button(saved?'resume':'quick',icon('play',19)+(saved?'Continuar partida':'Jugar ahora')+icon('go'),'primary launch', 'id="btnGo"')}
       ${saved?`<div class="saveNote">${esc(saved.match?.scores?.join(' a '))} · Mano ${+saved.match?.handNo} · A ${+saved.match?.target}</div>`:''}
+      ${saved?button('quick',icon('cards')+'Nueva partida'+icon('go',16),'navlink'):''}
       ${menu.map(([a,i,t])=>button(a,icon(i)+t+icon('go',16),'navlink')).join('')}
     </nav>
     <footer>${button('collection',icon('cards',18)+'Colección','plain')}${button('stats',icon('stats',18)+'Estadísticas','plain')}${button('rules',icon('rules',18)+'Reglas','plain')}</footer>
@@ -90,9 +93,13 @@ function home(){
 }
 function settings(){
   const sound=TRUCO_SONIDOS;
-  return `<div id="ajustes" class="stack">
+  return `<div id="ajustes" class="stack">${deckPicker()}
   <div class="row voiceTitle"><h3>Voces de la mesa</h3>${button('audition',icon('volume',18)+'Probar voces')}</div>
-  <div class="fields">
+  <div class="fields voiceFields">
+  <div class="myVoice">
+    ${select('miVoz','Tu voz',[...G.playerVoices.map(p=>[p.id,p.nick]),['varon','Beto'],['mujer','Marta'],['sin','Sin voz']],pref.miVoz)}
+    ${button('sample:propia',icon('volume',19),'icon','id="probarVoz" title="Escuchar tu voz" aria-label="Escuchar tu voz"'+(G.playerVoice(pref.miVoz)?'':' disabled'))}
+  </div>
   ${select('charla','Diálogo',[['ninguna','Solo texto'],['cantos','Solo cantos'],['mesa','Conversación'],['charla','Bien charlatanes']],pref.charla)}</div>
   ${row(toggle('silencio','Silenciar todo'),toggle('voces','Voces'),toggle('efectos','Efectos'))}
   <div class="fields">${range('volVoces','Voces')}${range('volEfectos','Cartas y fósforos')}</div>
@@ -105,22 +112,64 @@ function settings(){
   ${scoreControl()}
   ${select('senas','Señas entre compañeros',[['guiado','Principiante · explicación'],['normal','Normal · ayuda al tocar'],['experto','Experto · solo gestos']],pref.senas)}</div>`;
 }
+function sampleCards(){
+  return `${card('1e')}${card('10c')}${card('11b')}${card('12o')}<span class="card" role="img" aria-label="Dorso">${back()}</span>`;
+}
 function deckSelect(){
   return select('mazo','Mazo',decks.map(d=>[d.id,d.nombre]),pref.mazo);
 }
+function album(){
+  return C.DECK.map((c,i)=>`<button type="button" class="mini" data-do="ampliar:${i}" aria-label="Ampliar ${C.cardName(c)}">${card(c.id)}</button>`).join('');
+}
+function showCard(index){
+  const detail=$('#ampliacion');
+  const i=(index+C.DECK.length)%C.DECK.length,c=C.DECK[i];
+  detail.dataset.index=i;
+  $('#cartaGrande').innerHTML=card(c.id);
+  $('#nombreCarta').textContent=c.n+' de '+c.p+'s';
+  $('#motivoCarta').textContent=decks.find(d=>d.id===pref.mazo)?.motivos?.[c.id]||'';
+  if(!detail.open)detail.showModal();
+}
+function updateCollection(){
+  $('#muestraMazo').innerHTML=sampleCards();
+  for(const sel of document.querySelectorAll('#ajustes [name="mazo"]'))sel.value=pref.mazo;
+  // Conservar el botón de origen y el scroll al cambiar de mazo desde la ampliación.
+  if($('#album').open)document.querySelectorAll('#naipes .mini').forEach((button,i)=>{
+    button.innerHTML=card(C.DECK[i].id);
+  });
+  if($('#ampliacion').open)showCard(+$('#ampliacion').dataset.index);
+}
 function deckPicker(){
   const available=['yerba','noche',...(book.stage>=2?['vino']:[]),...(book.stage>=4?['tierra']:[]),...(book.stage>=8?['oro']:[])];
-  return `${deckSelect()}
-    <div class="fields">
+  return `<div class="fields tableOptions">
+    ${deckSelect()}${button('album',icon('cards',18)+'Ver las 40 cartas')}
     ${select('dorso','Dorso',backs.filter(b=>!b.stage||b.stage<=book.stage).map(d=>[d.id,d.nombre]),pref.dorso)}
-    ${select('felt','Paño',available.map(id=>[id,K.themes[id]]),pref.felt)}</div>`;
+    ${select('felt','Paño',available.map(id=>[id,K.themes[id]]),pref.felt)}
+    <div class="rail tablePreview ${esc(pref.felt)}" role="group" aria-label="Vista previa de la mesa">
+      <div class="samples felt" id="muestraMazo">${sampleCards()}</div>
+    </div>
+  </div>
+  <dialog class="wide" id="album" aria-labelledby="tituloAlbum">
+    <header><h2 id="tituloAlbum">Baraja completa</h2>${ib('close','Cerrar la baraja','cerrarAlbum')}</header>
+    <div class="content">
+      <div class="elegirMazo">${deckSelect()}<span class="note">Tocá una carta para ampliarla.</span></div>
+      <div id="naipes"></div>
+    </div>
+  </dialog>
+  <dialog id="ampliacion" aria-labelledby="nombreCarta motivoCarta">
+    <header><div aria-live="polite"><h2 id="nombreCarta"></h2><span id="motivoCarta"></span></div>${ib('close','Volver a la baraja','cerrarCarta')}</header>
+    <div class="content">
+      <div class="verCarta">${ib('back','Carta anterior','anteriorCarta')}<div id="cartaGrande"></div>${ib('go','Carta siguiente','siguienteCarta')}</div>
+      ${deckSelect()}
+    </div>
+  </dialog>`;
 }
 function scoreControl(){
   return select('contador','Tanteador',[['ambos','Puntos y fósforos'],['simple','Solo números']],pref.contador||'ambos');
 }
 function collection(){
   return `<div id="ajustes" class="stack">${deckPicker()}
-  <p class="note">El campeonato desbloquea paños en las mesas 2, 4 y 8, dorsos en la 3 y la 5.</p>
+  <p class="note">El campeonato desbloquea paños en las mesas 2, 4 y 8 y dorsos en la 3 y la 5.</p>
   ${scoreControl()}
   <h3>Trofeos</h3><div class="awards">${K.awards(book).map(([name,goal,ok])=>`<div class="award ${ok?'earned':''}">${icon(ok?'trophy':'lock')}<span><strong>${name}</strong><small>${goal}</small></span></div>`).join('')}</div></div>`;
 }
@@ -132,6 +181,13 @@ function updatePref(el){
   if(!el.name)return;
   pref[el.name]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;
   savePrefs();
+  if(el.name==='miVoz'){
+    Sonido.stopPreview();
+    $('#probarVoz').disabled=!G.playerVoice(pref.miVoz);
+  }
+  if(el.name==='felt')$('.tablePreview').className='rail tablePreview '+pref.felt;
+  if(el.name==='dorso')$('#muestraMazo .card:last-child').innerHTML=back();
+  if(el.name==='mazo')updateCollection();
 }
 function options(o,net=false) {
   return `<form id="options">
@@ -170,5 +226,5 @@ function stats(){
     <ul class="summary">${info('Trucos rechazados',m.truFold,m.truFaced)}${info('Envidos rechazados',m.envFold,m.envFaced)}${info('Envidos con 24 o menos',m.envBluff,m.envCalls)}</ul>
     ${button('forget','Restablecer aprendizaje')}`;
 }
-root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,savePrefs,updatePref,options,form,syncOptions,stats};
+root.UI={$,read,write,esc,pref,book,saveBook,profile,session,face,back,card,icon,sun,button,ib,select,toggle,row,toast,titleBar,home,settings,collection,album,showCard,savePrefs,updatePref,options,form,syncOptions,stats};
 })(globalThis);

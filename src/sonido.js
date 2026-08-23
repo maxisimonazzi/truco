@@ -91,8 +91,14 @@ function sfx(name,scale=1){
   a.volume=Math.min(1,Math.max(0,options.volEfectos*scale));
   a.onended=a.onerror=()=>active.delete(a);active.add(a);a.play().catch(a.onerror);
 }
-async function speak(clips,person){
+// Las jugadas de red pueden llegar antes de que termine la voz anterior.
+let speaking=Promise.resolve();
+function speak(clips,person){
   const gen=generation;
+  speaking=speaking.then(()=>playClips(clips,person,gen));
+  return speaking;
+}
+async function playClips(clips,person,gen){
   for(const c of clips){
     if(gen!==generation||options.silencio||!options.voces||!options.volVoces)break;
     await new Promise(resolve=>{
