@@ -76,11 +76,20 @@ function hint(t,v) {
   if(t==='quiero')return v.stakes.si==='partido'?'Se juega el partido.':'Se juegan '+points(v.stakes.si)+'.';
   return '';
 }
+function callKey(v) {
+  if(v.top.kind==='envido')return v.env.at(-1);
+  if(v.top.kind==='truco')return C.TRUCO_CALL[v.top.level-1];
+  return v.top.stage;
+}
 function called(v) {
-  if(!v.top) return '';
-  if(v.top.kind==='envido')return v.env.map(k=>names[k]).join(' + ');
-  if(v.top.kind==='truco')return names[C.TRUCO_CALL[v.top.level-1]];
-  return names[v.top.stage];
+  if(!v.top)return '';
+  return v.top.kind==='envido'?v.env.map(k=>names[k]).join(' + '):names[callKey(v)];
+}
+// Al reanudar o recibir una mesa, solo importa la última intervención.
+// Un canto anterior puede seguir pendiente por debajo de otro ya resuelto.
+function pendingCall(v,spoken=v.log.findLast(e=>e.k==='say')) {
+  if(!v.top||v.end||spoken?.seat!==v.top.caller)return null;
+  return spoken.key===callKey(v)?spoken:null;
 }
 // Se conserva solo localmente para el análisis al terminar la partida.
 function review(m) {
@@ -90,7 +99,7 @@ function review(m) {
     won:h.winner,reason:h.reason,bluffs:h.aiBluff.map(b=>({...b})),log:h.log.slice(),
     choices:h.hist.map(x=>({...x}))};
 }
-const api={view,options,label,hint,called,names,review};
+const api={view,options,label,hint,called,pendingCall,names,review};
 if(typeof module!=='undefined') module.exports=api;
 else root.Mesa=api;
 })(globalThis);

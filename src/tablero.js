@@ -8,9 +8,9 @@ function score(v,i){
   return `<div class="score team${i===side(v)?0:1}"><div class="tally"><strong>${team(v,i)}</strong>${pref.contador!=='simple'?`<span class="sticks">${CardArt.matches(good?n-15:n)}</span>`:''}</div><b>${n}</b>${good?'<sup title="Buenas">B</sup>':''}</div>`;
 }
 function mast(v,net){
-  return `<header class="top">${UI.titleBar()}
+  return `${UI.titleBar()}
     <div class="scores">${score(v,side(v))}<div class="goal"><b>A ${v.target}</b><small>Mano ${v.no}</small></div>${score(v,1-side(v))}</div>
-    <div class="row controls">${net?ib('chat','Sala y chat'):''}${ib(pref.silencio?'mute':'volume','Sonido','mute')}${ib('history','Ver historial') }${ib('menu','Menú de partida')}</div></header>`;
+    <div class="row controls">${net?ib('chat','Sala y chat'):''}${ib(pref.silencio?'mute':'volume','Sonido','mute')}${ib('history','Ver historial') }${ib('menu','Menú de partida')}</div>`;
 }
 function signs(sig,s,full=false){
   if(!sig)return '';
@@ -27,7 +27,7 @@ function fan(ids,count,deal){
 }
 function place(v,who,names,st,s,loc){
   const isActive=s===v.actor, isMe=s===v.seat, same=s%2===side(v),fold=v.folded[s];
-  const talking=st.bubble?.seat===s;
+  const talking=st.speaking&&st.bubble.seat===s;
   const winner=v.over?v.winner:v.won;
   // Actuación según el diálogo y los resultados públicos, nunca la fuerza de la mano.
   let pose=isActive&&v.top?'duda':'';
@@ -63,7 +63,7 @@ function hand(v,deal){
 function detail(v,names,st) {
   const actor=esc(names[v.actor]),call=esc(M.called(v)),waiting=v.actor!==v.seat;
   if(v.end)return '';
-  if(st.busy&&(st.bubble||v.actor==null))return 'Se está jugando';
+  if(st.busy&&(st.speaking||v.actor==null))return 'Se está jugando';
   if(st.deal)return 'Repartiendo…';
   if(v.top) return `${call} · ${waiting?'Responde '+actor:'Tu respuesta'}`;
   if(v.folded[v.seat])return 'Estás al mazo · Juega '+actor;
@@ -150,32 +150,58 @@ function history(r,names,v=r){
   const items=r.log.map(e=>logLine(e,names,v)).filter(Boolean);
   return `<ol class="record">${items.map(s=>`<li>${s}</li>`).join('')}</ol>`||'';
 }
+// Cada zona conserva sus nodos y animaciones hasta que cambia su contenido.
+function region(node){
+  let previous;
+  return (html,key=html)=>{
+    if(previous===key)return;
+    node.innerHTML=html;
+    previous=key;
+  };
+}
+function mount(count){
+  app.innerHTML=`<div class="game">
+    <header class="top"></header>
+    <div class="rail"><section class="felt">
+      <div class="tableInfo"></div><div class="tricks"></div>
+      <div class="stamp">${sun}</div>
+    </section></div>
+    <footer id="actions"></footer>
+  </div>`;
+  const game=app.firstElementChild,felt=game.querySelector('.felt');
+  const slot=()=>region(felt.appendChild(document.createElement('div')));
+  return {game,header:region(game.querySelector('.top')),info:region(felt.querySelector('.tableInfo')),
+    tricks:region(felt.querySelector('.tricks')),edge:slot(),places:Array.from({length:count},slot),
+    played:Array.from({length:count},slot),hand:slot(),speech:slot(),revealed:slot(),
+    actions:region(game.querySelector('#actions'))};
+}
+let table;
 function render(v,st){
   hideHint();
   const {cast,names,opts,net}=st;
+  if(!table||table.game.parentNode!==app||table.places.length!==v.seats.length)table=mount(v.seats.length);
   const order=v.seats.length===2?['south','north']:v.n===4?['south','east','north','west']:['south','se','ne','north','nw','sw'];
   const idx=Math.max(0,v.seats.indexOf(v.seat));
   const loc=s=>order[(v.seats.indexOf(s)-idx+order.length)%order.length];
-  const last=st.bubble||(v.top&&v.log.findLast(e=>e.k==='say'&&e.seat===v.top.caller));
-  const spoken=last?`<div class="bubble"> <b>${esc(names[last.seat])}</b> ${esc(last.text)}</div>`:'';
+  const last=st.bubble;
   const show=Object.entries(v.shown).filter(([s,ids])=>ids.length&&+s!==v.seat);
   const theme=Club.stages[opts.stage]?.felt||pref.felt;
   const info=v.pica?'Pica pica · '+(v.duel+1)+'/3':net?net.code:opts.stage!=null?Club.stages[opts.stage].name:opts.flor?'Con flor':'Sin flor';
   const rounds=v.rounds.filter(r=>r.result!=null);
-  UI.$('#app').innerHTML=`<div class="game n${v.seats.length} ${v.seat<0||!v.seats.includes(v.seat)?'viewer':''} ${esc(theme)} ${v.end?'at-end':''}">
-    ${mast(v,net)}
-    <div class="rail"><section class="felt">
-      <div class="tableInfo">${esc(info)}<br><b>Vale ${v.value}</b></div>
-      <div class="tricks">${[0,1,2].map(i=>`<i title="Baza ${i+1}" class="${rounds[i]?rounds[i].result==='P'?'tie':'team'+(rounds[i].result===side(v)?0:1):''}">${rounds[i]?.result==='P'?'P':i+1}</i>`).join('')}</div>
-      <div class="stamp">${sun}</div>${v.n===2?Detalles.edge():''}
-      ${v.seats.map(s=>place(v,cast,names,st,s,loc(s))).join('')}
-      ${v.seats.map(s=>placed(v,s,loc(s),st.play)).join('')}
-      ${hand(v,st.deal)}
-      ${spoken}
-      ${show.length&&!st.busy?`<div class="revealed">${show.map(([s,c])=>`<div>${esc(names[s])} muestra ${c.map(id=>card(id)).join('')}</div>`).join('')}</div>`:''}
-    </section></div>
-    <footer id="actions">${moves(v,names,st)}</footer>
-  </div>`;
+  table.game.className=`game n${v.seats.length} ${v.seat<0||!v.seats.includes(v.seat)?'viewer':''} ${theme} ${v.end?'at-end':''}`;
+  table.header(mast(v,net));
+  table.info(`${esc(info)}<br><b>Vale ${v.value}</b>`);
+  table.tricks([0,1,2].map(i=>`<i title="Baza ${i+1}" class="${rounds[i]?rounds[i].result==='P'?'tie':'team'+(rounds[i].result===side(v)?0:1):''}">${rounds[i]?.result==='P'?'P':i+1}</i>`).join(''));
+  table.edge(v.n===2?Detalles.edge():'');
+  v.seats.forEach((s,i)=>{
+    table.places[i](place(v,cast,names,st,s,loc(s)));
+    table.played[i](placed(v,s,loc(s),st.play));
+  });
+  table.hand(hand(v,st.deal));
+  // Dos cantos distintos pueden tener el mismo texto. Solo se anima al cambiar la intervención.
+  table.speech(last?`<div class="bubble"> <b>${esc(names[last.seat])}</b> ${esc(last.text)}</div>`:'',last);
+  table.revealed(show.length&&!st.busy?`<div class="revealed">${show.map(([s,c])=>`<div>${esc(names[s])} muestra ${c.map(id=>card(id)).join('')}</div>`).join('')}</div>`:'');
+  table.actions(moves(v,names,st));
   const text=last?names[last.seat]+' '+last.text:v.end?'Fin de la mano':detail(v,names,st);
   if(UI.$('#lectura').textContent!==text)UI.$('#lectura').textContent=text;
 }

@@ -71,10 +71,14 @@ async function wait(ms,id){
 async function say(e,id){
   const p=person(e.seat), t=S.line(p,e,v);
   const shout=/^¡/.test(t.text)&&['truco','envido','retruco','real','falta','vale4','flor','contraflor','resto','quiero'].includes(e.key);
-  st.bubble={seat:e.seat,key:e.key,shout,text:e.key==='decl'?e.text:t.text};draw();
+  st.bubble={seat:e.seat,key:e.key,shout,text:e.key==='decl'?e.text:t.text};
+  st.speaking=true;draw();
   if(t.clips.length)await S.speak(t.clips,p);
   else await wait(390+Math.min(400,e.text.length*11),id);
-  if(id===run){await wait(90,id);if(id===run)st.bubble=null}
+  if(id!==run||!await wait(90,id))return;
+  st.speaking=false;
+  // Conservar la misma frase, incluida la variante de voz, mientras se responde.
+  st.bubble=M.pendingCall(v,st.bubble);
 }
 function aside(h){
   if(st.watch||!pref.voces||pref.silencio||!['mesa','charla'].includes(pref.charla)||!h.over||recorded)return;
@@ -104,7 +108,8 @@ async function loop(id){
     if(prev&&events.some(e=>e.k==='pts')){
       v={...fin,scores:prev.scores,end:false,over:false,shown:{},actor:null,top:null};
     }
-    draw();
+    st.bubble=!prev&&!events.length?M.pendingCall(v):null;
+    if(events[0]?.k!=='say')draw();
     if(st.deal){
       S.sfx('mezclar',.55);
       for(let i=0;i<3;i++){if(!await wait(135,id))return;S.sfx('repartir',.57)}
@@ -252,7 +257,9 @@ function receive(r,old){
   if(!changed)return;
   const prev=v;v=r.game;v.flor=r.opts.flor;
   const fresh=!prev||prev.no!==v.no||prev.duel!==v.duel||r.number!==old?.number;
-  st={cast:r.line.map(i=>G.all[i].id),names:r.line.map(i=>r.names[i]),net:r,opts:r.opts,deal:fresh};
+  // Chat, espectadores y reconexiones pueden actualizar la sala sin un canto nuevo.
+  const bubble=!fresh&&v.log.length===prev.log.length?st.bubble:M.pendingCall(v);
+  st={cast:r.line.map(i=>G.all[i].id),names:r.line.map(i=>r.names[i]),net:r,opts:r.opts,deal:fresh,bubble};
   if(fresh)S.sfx('repartir');
   else if(v.log.length>prev.log.length){
     const events=v.log.slice(prev.log.length);
@@ -264,7 +271,7 @@ function receive(r,old){
       if(clips.length)S.speak(clips,p);
     }
     if(e?.k==='play'){st.play=e.card;S.sfx('tirar')}
-    if(e?.k==='say')toast(st.names[e.seat]+' · '+e.text);
+    if(e?.k==='say'&&e!==bubble)toast(st.names[e.seat]+' · '+e.text);
     if(v.end)S.sfx('fosforo');
   }
   draw();st.deal=false;st.play=null;

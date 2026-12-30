@@ -52,6 +52,40 @@ test('el compañero canta el envido y el capitán vuelve al truco pendiente',()=
   act(m,'quiero');assert.equal(C.actorOf(m),1);
   assert.equal(h.truco,1);assert.deepEqual(m.scores,[1,0]);
 });
+test('la burbuja sigue la última subida y no repite el truco al terminar el envido',()=>{
+  const m=table();
+  for(const t of ['truco','envido','envido','real','falta']){
+    act(m,t);
+    const v=M.view(m,0),last=v.log.at(-1);
+    assert.equal(M.pendingCall(v),last);
+    assert.equal(last.key,t);
+    const spoken={seat:last.seat,key:t,text:'Una variante de voz'};
+    assert.equal(M.pendingCall(v,spoken),spoken);
+  }
+  act(m,'noquiero');
+  const v=M.view(m,0);
+  assert.equal(M.called(v),'Truco');
+  assert.equal(M.pendingCall(v),null);
+  for(const t of ['retruco','vale4']){
+    act(m,t);
+    assert.equal(M.pendingCall(M.view(m,-1)).key,t);
+  }
+  act(m,'quiero');
+  assert.equal(M.pendingCall(M.view(m,-1)),null);
+});
+test('después de dos flores no reaparece la primera mientras se decide la respuesta',()=>{
+  const m=table({flor:true},['1c 5c 6c','2b 4b 7b']);
+  act(m,'flor');
+  const v=M.view(m,1);
+  assert.deepEqual(v.log.filter(e=>e.key==='flor').map(e=>e.seat),[0,1]);
+  assert.equal(M.pendingCall(v),null);
+  for(const t of ['contraflor','resto']){
+    act(m,t);
+    assert.equal(M.pendingCall(M.view(m,0)).key,t);
+  }
+  act(m,'noquiero');
+  assert.equal(M.pendingCall(M.view(m,0)),null);
+});
 test('se respeta la primera carta del último compañero activo',()=>{
   const m=table({players:4});const h=C.currentHand(m);
   for(let s=0;s<3;s++)act(m,'play',h.cards[s][0].id);
@@ -305,6 +339,31 @@ function preview(settings={},saved=null,red={here:false}){
   require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../src/interfaz.js'),'utf8'),ctx);
   return {ui:ctx.UI,nodes,data};
 }
+test('actualizar la mesa no vuelve a insertar la burbuja de un mismo canto',()=>{
+  const {ui,nodes}=preview(),bubbles=[];
+  let mounts=0;
+  function node(){
+    return {querySelector:node,appendChild:el=>el,
+      set innerHTML(html){if(html.includes('class="bubble"'))bubbles.push(html)}};
+  }
+  nodes['#app']={addEventListener(){},set innerHTML(html){
+    mounts++;this.firstElementChild=node();this.firstElementChild.parentNode=this;
+  }};
+  const ctx={UI:ui,TrucoCore:C,Mesa:M,Gente,Club,CardArt,Detalles:{edge:()=>''},clearTimeout,
+    window:{addEventListener(){}},document:{addEventListener(){},createElement:node}};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../src/tablero.js'),'utf8'),ctx);
+  const m=table();
+  act(m,'envido');
+  const v=M.view(m,0),st={cast:['vos','ramon'],names:['Vos','Ramón'],opts:{},bubble:M.pendingCall(v)};
+  ctx.Tablero.render(v,{...st,speaking:true,busy:true});
+  ctx.Tablero.render(v,st);
+  ctx.Tablero.render({...v,scores:[1,0]},st);
+  assert.equal(mounts,1);
+  assert.equal(bubbles.length,1);
+  // Otro canto con el mismo texto sí debe animarse.
+  ctx.Tablero.render(v,{...st,bubble:{...st.bubble}});
+  assert.equal(bubbles.length,2);
+});
 test('solo el cliente servido por Node ofrece jugar con amigos',()=>{
   const js=fs.readFileSync(path.join(__dirname,'../src/red.js'),'utf8');
   for(const [protocol,servidor,visible] of [
