@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Poncho salteño">
+  <title>Poncho salteño</title>
+  <defs>
+    <linearGradient id="dps-lana" gradientUnits="userSpaceOnUse" x1="7" x2="193">
+      <stop stop-color="#85101c"/>
+      <stop offset=".18" stop-color="#b01421"/>
+      <stop offset=".34" stop-color="#c51b28"/>
+      <stop offset=".48" stop-color="#af101e"/>
+      <stop offset=".5" stop-color="#920918"/>
+      <stop offset=".52" stop-color="#af101e"/>
+      <stop offset=".66" stop-color="#c51b28"/>
+      <stop offset=".82" stop-color="#b01421"/>
+      <stop offset="1" stop-color="#85101c"/>
+    </linearGradient>
+    <linearGradient id="dps-lista">
+      <stop stop-color="#110f10"/>
+      <stop offset=".45" stop-color="#272023"/>
+      <stop offset="1" stop-color="#100e0f"/>
+    </linearGradient>
+    <pattern id="dps-sarga" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M-1 1L1-1M-1 5L5-1M3 5L5 3" stroke="#3e0510" stroke-width=".76" opacity=".48"/>
+      <path d="M0 2L2 0M2 4L4 2" stroke="#ffc99d" stroke-width=".5" opacity=".32"/>
+      <path d="M.5 0V4M2.5 0V4" stroke="#30020a" stroke-width=".38" opacity=".26"/>
+    </pattern>
+    <pattern id="dps-costura" width="6" height="4" patternUnits="userSpaceOnUse" x="97">
+      <path d="M.5 0L5.5 2 .5 4" fill="none" stroke="#6d0b16" stroke-width="1.7"/>
+      <path d="M.5 0L5.5 2 .5 4" fill="none" stroke="#e7453b" stroke-width=".84"/>
+    </pattern>
+    <pattern id="dps-fleco" width="8" height="16" patternUnits="userSpaceOnUse" x="12" y="7">
+      <g fill="none" stroke="#191416" stroke-linecap="round">
+        <path d="M1 15L2 10 6 6 5.5 1M7 15L6 10 2 6 2.5 2" stroke-width="2.3"/>
+        <path d="M1 5L.6 1M3.4 5L4 .7M7 5L7.4 2M5 5L4.8 1" stroke-width=".92"/>
+        <path d="M2 9.8L6 6M1.8 5.5L2.2 2" stroke="#665459" stroke-width=".55"/>
+      </g>
+    </pattern>
+    <pattern id="dps-cordon" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#141113"/>
+      <path d="M0 3L3 0" stroke="#645457" stroke-width="1"/>
+    </pattern>
+    <g id="dps-guarda">
+      <rect x="22" y="21" width="16" height="258" fill="url(#dps-lista)"/>
+      <path d="M16.5 21V279M43.5 21V279" stroke="#170f13" stroke-width="2.1"/>
+      <path d="M19.5 21V279M40.5 21V279M47 21V279" stroke="#231417" stroke-width=".9"/>
+      <path d="M23.5 21V279M36.5 21V279" stroke="#563039" stroke-width=".7"/>
+    </g>
+    <g id="dps-borde">
+      <rect x="12" y="7" width="176" height="15" fill="url(#dps-fleco)"/>
+      <path d="M9 20.5H191" stroke="#171314" stroke-width="4"/>
+      <path d="M9 20H191" stroke="#605154" stroke-dasharray="1 2" stroke-width="1.6"/>
+      <path d="M8 24.5H192M8 27.3H192" stroke="#261216" stroke-width="1"/>
+      <path d="M100 27V103" stroke="#720914" stroke-width="2.2"/>
+      <rect x="97" y="28" width="6" height="75" fill="url(#dps-costura)"/>
+    </g>
+    <g id="dps-borla">
+      <path d="M0 0Q-1 7-6 16Q0 19 6 16Q1 7 0 0Z" fill="#171215" stroke="#170f12" stroke-width="1.4"/>
+      <path d="M-1 6Q-1 11-4 16M1 5L.8 17M2 9L3.5 15" fill="none" stroke="#58464a" stroke-width=".72"/>
+      <path d="M-6 15L-6.8 17M-4.5 15L-5 18M-3 15L-3 19M-1 16V18M1 16V19M3 15L3.5 18M4 15L5.4 17M5.5 15L6.4 17" stroke="#191417" stroke-width="1.3"/>
+      <circle cy="1" r="3.5" fill="url(#dps-cordon)" stroke="#100c0c"/>
+      <path d="M-2.6 5H2.6" stroke="#21131a" stroke-width="2.5"/>
+    </g>
+    <g id="dps-atadura" stroke-linecap="round" stroke-linejoin="round">
+      <g fill="none">
+        <path id="dps-lazo" d="M100 105C76 80 68 99 79 103Q84 106 100 105C78 105 71 112 69 125M100 105C124 80 132 99 121 103Q116 106 100 105C122 105 129 112 131 125"/>
+        <use href="#dps-lazo" stroke="#171114" stroke-width="5"/>
+        <use href="#dps-lazo" stroke="#766065" stroke-width="1.5" stroke-dasharray=".35 2.8"/>
+      </g>
+      <use href="#dps-borla" transform="translate(69 125) rotate(10)"/>
+      <use href="#dps-borla" transform="translate(131 125) rotate(-10)"/>
+      <rect x="94" y="99.5" width="12" height="11" rx="4" fill="url(#dps-cordon)" stroke="#161113" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect x=".5" y=".5" width="199" height="299" rx="10" fill="#fbf8f0" stroke="#d6ccb8"/>
+  <rect x="7" y="18" width="186" height="264" rx="3" fill="url(#dps-lana)"/>
+  <use href="#dps-guarda"/>
+  <use href="#dps-guarda" transform="rotate(180 100 150)"/>
+  <path d="M8 21V279M192 21V279" stroke="#211014" stroke-width="2"/>
+  <rect x="8" y="21" width="184" height="258" fill="url(#dps-sarga)"/>
+  <use href="#dps-borde"/>
+  <use href="#dps-borde" transform="rotate(180 100 150)"/>
+  <path d="M100 100Q130 150 100 200Q70 150 100 100Z" fill="#1a1416" stroke="#780c19" stroke-width="1.8"/>
+  <path d="M100 106Q124 150 100 194Q76 150 100 106Z" fill="none" stroke="#756265" stroke-dasharray="1 2" stroke-width="1.6"/>
+  <path d="M100 110Q116 150 100 190Q84 150 100 110Z" fill="#f2dfbd" stroke="#080709" stroke-width="2"/>
+  <path d="M100 117Q110 150 100 183Q90 150 100 117Z" fill="#fcf4e4"/>
+  <use href="#dps-atadura"/>
+  <use href="#dps-atadura" transform="rotate(180 100 150)"/>
+</svg>

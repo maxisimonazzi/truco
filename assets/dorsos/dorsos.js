@@ -6,5 +6,6 @@ window.TRUCO_DORSOS = [
   { id: 'pano-verde', nombre: 'Paño verde', f: 'assets/dorsos/pano-verde.svg' },
   { id: 'filete', nombre: 'Fileteado porteño', f: 'assets/dorsos/filete.svg' },
   { id: 'sol-de-mayo', nombre: 'Sol de Mayo', f: 'assets/dorsos/sol-de-mayo.svg' },
-  { id: 'guarda-pampa', nombre: 'Guarda pampa', f: 'assets/dorsos/guarda-pampa.svg' }
+  { id: 'guarda-pampa', nombre: 'Guarda pampa', f: 'assets/dorsos/guarda-pampa.svg' },
+  { id: 'poncho-salteno', nombre: 'Poncho salteño', f: 'assets/dorsos/poncho-salteno.svg' }
 ];
