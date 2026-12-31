@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/2e706aaf-e1aa-42f9-b1ac-4199d1e72bd5
 
 Tocá una carta o apretá **1**, **2** o **3** para jugarla. En **Opciones** elegís el mazo,
 el dorso, el paño y tu voz. Probá **Modernas**, con un animal en cada carta, o el **Mazo argentino**,
-con el Dibu en el once de bastos y un fernet en el ancho de copas.
+con Güemes en el once de bastos y un fernet en el ancho de copas.
 
 ¿Recién aprendés? En la **Escuela de truco** podés practicar las señas y contar los tantos.
 En **Camino al campeonato** arrancás en el patio de casa con Beto. Si ganás las primeras siete mesas,

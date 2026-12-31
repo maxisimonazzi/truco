@@ -431,7 +431,10 @@ test('la vista previa actualiza paño y dorso al instante sin modificar el guard
 test('el visor argentino identifica cada carta y conserva la distribución del boceto',()=>{
   const {motivos}=TRUCO_MAZOS.mazos.find(d=>d.id==='argentino');
   assert.deepEqual(Object.keys(motivos).sort(),C.DECK.map(c=>c.id).sort());
-  for(const [id,name] of Object.entries({'1e':'El ancho','1c':'Fernet con cola','10c':'Lionel Messi','10e':'Diego Maradona','11b':'Dibu Martínez','12o':'Ricardo Fort'})){
+  for(const [id,name] of Object.entries({
+    '1e':'El ancho','1c':'Fernet con cola','10c':'Lionel Messi','10e':'Diego Maradona',
+    '11b':'Martín Miguel de Güemes','11c':'Gustavo Cerati','11e':'Manuel Belgrano','12o':'René Favaloro'
+  })){
     assert.equal(motivos[id],name);
   }
 });
